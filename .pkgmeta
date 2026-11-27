@@ -1,0 +1,19 @@
+package-as: PrivateFriendsList
+
+enable-toc-creation: no
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+ignore:
+  - ".github"
+  - ".gitignore"
+  - ".luacheckrc"
+  - ".pkgmeta"
+  - "AGENTS.md"
+  - "build.ps1"
+  - "check.ps1"
+  - "dist"
+  - "tools"
+  - "images"

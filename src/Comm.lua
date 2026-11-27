@@ -1,0 +1,403 @@
+-- Private Friends List: hidden addon whispers between friends' characters. They never show in chat and do not touch
+-- the Battle.net status, so a friend who appears offline there is still visible to the people on their list.
+--
+-- Messages (fields separated by "~", every one starts with kind~protocol~accountId):
+--   S~1~id~nick~class~level~xp~flags~zone~subzone~instance~group~want~version
+--        what changes often. flags: A = AFK, D = DND, X = dead. want = "1": please answer with your own S
+--   D~1~id~class~raceID~guild~ilvl~professions~note
+--        what changes rarely (sent on request and when it changes)
+--   R~1~id            please send me your D
+--   B~1~id            I am logging out (or reloading)
+--   Q~1~id~nick~version / Y~1~id~nick~version   "do you have the addon?" / "yes"
+--   I~1~id~nick~version   "please add me to your list" (invitation)
+-- New fields are only ever added at the end, so older versions keep reading what they know.
+-- Offline is noticed three ways: the send result TargetOffline (Midnight engine), the server's "No player named ..."
+-- system line (hidden from chat), or no answer at all.
+local _, ns = ...
+
+local CharKey, After, Truncate = ns.CharKey, ns.After, ns.Truncate
+
+local SEND_SPACING = 0.7 -- seconds between our messages: stays below the per-prefix throttle (10 burst, 1/s)
+local ANSWER_WAIT = 15 -- seconds to wait for an answer before deciding "in game but silent"
+local HEARTBEAT = 60 -- ask everyone we see online whether they are still there
+local SLOW_CHECK = 300 -- ask everyone we do not see (finds a hello we missed, e.g. during a boss lockdown)
+local HIDE_WINDOW = 10 -- "No player named X" is hidden only if we whispered X this many seconds ago
+local DETAILS_RETRY = 60 -- do not ask the same character for its details more often than this
+
+local queue = {}
+local pumping = false
+local lastSent = {} -- charKey -> GetTime() of our last message to it
+local askedDetails = {} -- charKey -> GetTime() of our last R to it
+local notFoundPattern
+local lastStateCore, lastDetails
+
+local function Locked()
+    return C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() and true or false
+end
+
+local function Field(v, maxBytes)
+    local s = tostring(v or ""):gsub("~", "-"):gsub("|", "/")
+    return maxBytes and Truncate(s, maxBytes) or s
+end
+
+local function SafeCall(fn, ...)
+    if type(fn) ~= "function" then return nil end
+    local ok, a, b, c, d, e, f, g = pcall(fn, ...)
+    if ok then return a, b, c, d, e, f, g end
+    return nil
+end
+
+local function SafeString(v)
+    if type(v) ~= "string" or ns.IsSecret(v) then return "" end
+    return v
+end
+
+-- ----- our own character -----
+local function GroupText()
+    if IsInRaid and SafeCall(IsInRaid) then
+        return "R" .. (SafeCall(GetNumGroupMembers) or 0)
+    elseif IsInGroup and SafeCall(IsInGroup) then
+        return "P" .. (SafeCall(GetNumGroupMembers) or 0)
+    end
+    return ""
+end
+
+local INSTANCE_CODE = { party = "p", raid = "r", pvp = "b", arena = "a", scenario = "s" }
+local function InstanceCode()
+    local inside, kind = SafeCall(IsInInstance)
+    return inside and INSTANCE_CODE[kind] or ""
+end
+
+local function StateCore()
+    local db = ns.db
+    local _, class = SafeCall(UnitClass, "player")
+    local level = tonumber(SafeCall(UnitLevel, "player")) or 0
+    local xp, xpMax = tonumber(SafeCall(UnitXP, "player")), tonumber(SafeCall(UnitXPMax, "player"))
+    local xpPct = (xp and xpMax and xpMax > 0) and math.floor(xp * 100 / xpMax) or ""
+    local flags = ""
+    if SafeCall(UnitIsAFK, "player") then flags = flags .. "A" end
+    if SafeCall(UnitIsDND, "player") then flags = flags .. "D" end
+    if SafeCall(UnitIsDeadOrGhost, "player") then flags = flags .. "X" end
+    local zone, subzone, inst = "", "", ""
+    if db.shareZone then
+        zone = SafeString(SafeCall(GetRealZoneText))
+        subzone = SafeString(SafeCall(GetSubZoneText))
+        if subzone == zone then subzone = "" end
+        inst = InstanceCode()
+    end
+    return table.concat({ "S", ns.PROTOCOL, Field(db.me.id), Field(db.me.nick, 24), Field(class), level, xpPct,
+        flags, Field(zone, 40), Field(subzone, 40), inst, db.shareGroup and GroupText() or "" }, "~")
+end
+
+local function MyState(want)
+    return StateCore() .. "~" .. (want and "1" or "0") .. "~" .. Field(ns.VERSION, 16)
+end
+
+local newerNoticed = false
+-- Someone runs a newer version than ours: say so once per session.
+local function CheckVersion(full, version)
+    if type(version) ~= "string" or version == "" then return end
+    local ckey = CharKey(full)
+    if ckey and ns.IsListedChar(ckey) then ns.LiveOf(ckey).version = version end
+    if not newerNoticed and ns.CompareVersions(version, ns.VERSION) > 0 then
+        newerNoticed = true
+        ns.Print(ns.L("newer_version", ns.DisplayName(full), version, ns.VERSION))
+    end
+end
+
+-- Professions with their skill: the modern API first, then the classic skill list.
+local function Professions()
+    local out = {}
+    local list = { SafeCall(GetProfessions) }
+    for i = 1, 5 do
+        local idx = list[i]
+        if idx then
+            local name, _, rank = SafeCall(GetProfessionInfo, idx)
+            if type(name) == "string" and name ~= "" then out[#out + 1] = name .. " " .. (rank or "") end
+        end
+    end
+    if #out == 0 and GetNumSkillLines and GetSkillLineInfo then
+        local wanted = { [TRADE_SKILLS or "Professions"] = true, [SECONDARY_SKILLS or "Secondary Skills"] = true }
+        local inside = false
+        for i = 1, SafeCall(GetNumSkillLines) or 0 do
+            local name, isHeader, _, rank = SafeCall(GetSkillLineInfo, i)
+            if isHeader then
+                inside = wanted[name] == true
+            elseif inside and type(name) == "string" then
+                out[#out + 1] = name .. " " .. (rank or "")
+            end
+        end
+    end
+    return table.concat(out, ", ")
+end
+
+local function MyDetails()
+    local db = ns.db
+    local _, class = SafeCall(UnitClass, "player")
+    local _, _, raceID = SafeCall(UnitRace, "player")
+    local guild = db.shareGuild and SafeString(SafeCall(GetGuildInfo, "player")) or ""
+    local ilvl, profs = "", ""
+    if db.shareGear then
+        local _, equipped = SafeCall(GetAverageItemLevel)
+        if type(equipped) == "number" and equipped > 0 then ilvl = math.floor(equipped + 0.5) end
+        profs = Professions()
+    end
+    return table.concat({ "D", ns.PROTOCOL, Field(db.me.id), Field(class), tonumber(raceID) or "", Field(guild, 32),
+        ilvl, Field(profs, 70), Field(db.me.note, 80) }, "~")
+end
+
+-- ----- sending -----
+local function IsOfflineResult(result)
+    local enum = Enum and Enum.SendAddonMessageResult
+    return type(result) == "number" and enum ~= nil and enum.TargetOffline ~= nil and result == enum.TargetOffline
+end
+
+local function IsThrottleResult(result)
+    local enum = Enum and Enum.SendAddonMessageResult
+    return type(result) == "number" and enum ~= nil and result == enum.AddonMessageThrottle
+end
+
+local function WaitForAnswer(ckey)
+    local c = ns.LiveOf(ckey)
+    if c.pendingSince then return end
+    local mark = GetTime()
+    c.pendingSince = mark
+    After(ANSWER_WAIT, function()
+        if c.pendingSince == mark then
+            c.pendingSince = nil
+            ns.OnNoAnswer(ckey)
+        end
+    end)
+end
+
+local Pump
+Pump = function()
+    if Locked() then
+        After(5, Pump) -- a boss fight blocks addon messages; try again afterwards
+        return
+    end
+    local item = table.remove(queue, 1)
+    if not item then
+        pumping = false
+        return
+    end
+    local ckey = CharKey(item.target)
+    lastSent[ckey] = GetTime()
+    local text = type(item.text) == "function" and item.text() or item.text -- built at send time: always fresh
+    local ok, result = pcall(C_ChatInfo.SendAddonMessage, ns.PREFIX, text, "WHISPER", item.target)
+    if ok and IsThrottleResult(result) then
+        table.insert(queue, 1, item)
+        After(3, Pump)
+        return
+    end
+    if ok and IsOfflineResult(result) then
+        ns.MarkOffline(ckey)
+    elseif ok and item.want then
+        WaitForAnswer(ckey)
+    end
+    After(SEND_SPACING, Pump)
+end
+
+-- Queues a message to one character. A queued message of the same kind to the same character is merged into it.
+local function Send(target, kind, text, want)
+    if not ns.commReady then return end
+    local ckey = CharKey(target)
+    if not ckey or ckey == CharKey(ns.MyFullName()) then return end
+    for _, item in ipairs(queue) do
+        if item.kind == kind and CharKey(item.target) == ckey then
+            item.want = item.want or want
+            if kind == "S" then
+                item.text = function() return MyState(item.want) end
+            end
+            return
+        end
+    end
+    local item = { target = target, kind = kind, want = want }
+    if kind == "S" then
+        item.text = function() return MyState(item.want) end
+    elseif kind == "D" then
+        item.text = MyDetails
+    else
+        item.text = text
+    end
+    queue[#queue + 1] = item
+    if not pumping then
+        pumping = true
+        Pump()
+    end
+end
+
+local function SendHeader(target, kind)
+    Send(target, kind, table.concat({ kind, ns.PROTOCOL, Field(ns.db.me.id), Field(ns.db.me.nick, 24),
+        Field(ns.VERSION, 16) }, "~"), false)
+end
+
+local function SendStateTo(list, want)
+    for _, entry in ipairs(list) do
+        Send(entry[2], "S", nil, want)
+    end
+end
+
+local statePending, detailsPending = false, false
+-- Our state changed (AFK, zone, level, group ...): tell everyone we see online, once things settle; nothing is sent
+-- when the result is the same as last time.
+local function BroadcastSoon(delay)
+    if statePending then return end
+    statePending = true
+    After(delay or 2, function()
+        statePending = false
+        local core = StateCore()
+        if core == lastStateCore then return end
+        lastStateCore = core
+        SendStateTo(ns.PresentChars(), false)
+    end)
+end
+
+local function BroadcastDetailsSoon()
+    if detailsPending then return end
+    detailsPending = true
+    After(5, function()
+        detailsPending = false
+        local d = MyDetails()
+        if d == lastDetails then return end
+        lastDetails = d
+        for _, entry in ipairs(ns.PresentChars()) do
+            Send(entry[2], "D")
+        end
+    end)
+end
+
+local function CheckEveryone()
+    lastStateCore, lastDetails = StateCore(), MyDetails()
+    SendStateTo(ns.AllChars(), true)
+end
+
+local function SayBye()
+    if not ns.commReady or Locked() then return end
+    local text = table.concat({ "B", ns.PROTOCOL, Field(ns.db.me.id) }, "~")
+    for _, entry in ipairs(ns.PresentChars()) do
+        pcall(C_ChatInfo.SendAddonMessage, ns.PREFIX, text, "WHISPER", entry[2])
+    end
+end
+
+-- ----- receiving -----
+-- Splits a message into its fields. "|" starts the game's text codes (colors, textures, links): a field from another
+-- player must never carry one into our windows, tooltips or pop-ups, so it is replaced.
+local function Split(text)
+    local out = {}
+    for part in (text .. "~"):gmatch("([^~]*)~") do
+        out[#out + 1] = (part:gsub("|", "/"))
+    end
+    return out
+end
+
+local function Blank(v)
+    return v ~= "" and v or nil
+end
+
+local function OnAddonMessage(prefix, text, channel, sender)
+    if ns.IsSecret(prefix) or ns.IsSecret(text) or ns.IsSecret(sender) or ns.IsSecret(channel) then
+        return
+    end
+    if prefix ~= ns.PREFIX or channel ~= "WHISPER" or type(text) ~= "string" then
+        return
+    end
+    local full = ns.FullName(sender)
+    if not full or CharKey(full) == CharKey(ns.MyFullName()) then
+        return
+    end
+    local f = Split(text)
+    local kind, id = f[1], f[3]
+    if kind == "S" then
+        CheckVersion(full, f[14])
+        local state = { id = id, nick = f[4], class = Blank(f[5]), level = tonumber(f[6]), xp = tonumber(f[7]),
+            flags = f[8] or "", zone = Blank(f[9]), subzone = Blank(f[10]), inst = Blank(f[11]), group = Blank(f[12]) }
+        local pkey, needDetails = ns.OnState(full, state)
+        if not pkey then return end -- not on our list: no answer
+        if f[13] == "1" then
+            Send(full, "S", nil, false)
+        end
+        local ckey = CharKey(full)
+        if needDetails and GetTime() - (askedDetails[ckey] or -DETAILS_RETRY) >= DETAILS_RETRY then
+            askedDetails[ckey] = GetTime()
+            SendHeader(full, "R")
+        end
+    elseif kind == "D" then
+        ns.OnDetails(full, { id = id, class = Blank(f[4]), raceID = tonumber(f[5]), guild = Blank(f[6]),
+            ilvl = tonumber(f[7]), profs = Blank(f[8]), note = f[9] or "" })
+    elseif kind == "R" then
+        if ns.IsListedChar(CharKey(full)) or ns.IsListedId(id) then
+            Send(full, "D")
+        end
+    elseif kind == "B" then
+        ns.OnBye(full)
+    elseif kind == "Q" then
+        ns.OnProbe(full, id)
+    elseif kind == "Y" then
+        ns.OnProbeReply(full)
+        CheckVersion(full, f[5])
+    elseif kind == "I" then
+        ns.OnInvite(full, id, f[4] or "")
+        CheckVersion(full, f[5])
+    end
+end
+
+local function BuildNotFoundPattern()
+    local fmt = ERR_CHAT_PLAYER_NOT_FOUND_S
+    if type(fmt) ~= "string" or ns.IsSecret(fmt) then
+        fmt = "No player named '%s' is currently playing."
+    end
+    local escaped = fmt:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")
+    notFoundPattern = "^" .. escaped:gsub("%%%%s", "(.+)") .. "$"
+end
+
+-- The name from a "No player named X" line if we whispered X a moment ago, else nil.
+local function OurNotFound(msg)
+    if type(msg) ~= "string" or ns.IsSecret(msg) then return nil end
+    if not notFoundPattern then BuildNotFoundPattern() end
+    local name = msg:match(notFoundPattern)
+    local ckey = name and CharKey(name)
+    if ckey and lastSent[ckey] and GetTime() - lastSent[ckey] <= HIDE_WINDOW then
+        return ckey
+    end
+    return nil
+end
+
+local function OnSystemMessage(msg)
+    local ckey = OurNotFound(msg)
+    if ckey then
+        ns.MarkOffline(ckey)
+    end
+end
+
+local function ChatFilter(_, _, msg)
+    return OurNotFound(msg) ~= nil
+end
+
+local function StartComm()
+    if not (C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix and C_ChatInfo.SendAddonMessage) then
+        return false
+    end
+    local ok = pcall(C_ChatInfo.RegisterAddonMessagePrefix, ns.PREFIX)
+    ns.commReady = ok and true or false
+    if not ns.commReady then return false end
+    if ChatFrame_AddMessageEventFilter then
+        ChatFrame_AddMessageEventFilter("CHAT_MSG_SYSTEM", ChatFilter)
+    end
+    if C_Timer and C_Timer.NewTicker then
+        C_Timer.NewTicker(HEARTBEAT, function() SendStateTo(ns.PresentChars(), true) end)
+        C_Timer.NewTicker(SLOW_CHECK, function() SendStateTo(ns.AbsentChars(), true) end)
+    end
+    return true
+end
+
+ns.StartComm = StartComm
+ns.CheckEveryone = CheckEveryone
+ns.BroadcastSoon = BroadcastSoon
+ns.BroadcastDetailsSoon = BroadcastDetailsSoon
+ns.SayBye = SayBye
+ns.SendHeader = SendHeader
+ns.OnAddonMessage = OnAddonMessage
+ns.OnSystemMessage = OnSystemMessage
+ns.PingChar = function(full) Send(full, "S", nil, true) end
+ns.MyDetails = MyDetails

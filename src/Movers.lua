@@ -1,0 +1,160 @@
+-- Private Friends List: the window and the notification pop-ups can be moved from the layout editors players already
+-- use - Blizzard's Edit Mode, EllesmereUI's Unlock Mode, ElvUI / TukUI (/moveui) and SpartanUI. Each editor is
+-- skipped quietly when it is not installed. Same approach as in Who Won That.
+local _, ns = ...
+
+local function ValidPos(p)
+    if type(p) == "table" and type(p.point) == "string" and type(p.relPoint) == "string"
+        and type(p.x) == "number" and type(p.y) == "number" then
+        return { point = p.point, relPoint = p.relPoint, x = p.x, y = p.y }
+    end
+    return nil
+end
+
+local windowPreviewed = false
+
+-- What every editor needs to know about one movable frame.
+local MOVABLES = {
+    {
+        key = "PFL_Window", owner = "PrivateFriendsListWindow", moverName = "PrivateFriendsListWindow",
+        label = "Private Friends List", order = 950,
+        ensure = function() return ns.EnsureWindow() end,
+        preview = function()
+            local w = ns.EnsureWindow()
+            if not w:IsShown() then
+                windowPreviewed = true
+                ns.ShowWindow()
+            end
+        end,
+        unpreview = function()
+            if windowPreviewed then
+                windowPreviewed = false
+                ns.EnsureWindow():Hide()
+            end
+        end,
+        size = function()
+            local w = ns.EnsureWindow()
+            return w:GetWidth(), w:GetHeight()
+        end,
+        store = function(point, relPoint, x, y) ns.StoreWindowPos(point, relPoint, x, y) end,
+        saved = function() return ns.db and ns.db.window end,
+        clear = function() ns.db.window = nil end,
+        apply = function() ns.PlaceWindow() end,
+        default = { point = "CENTER", x = 0, y = 80 },
+    },
+    {
+        key = "PFL_Toasts", owner = "PrivateFriendsListToasts", moverName = "PrivateFriendsListToasts",
+        label = "Private Friends List - notifications", order = 951,
+        ensure = function() return ns.EnsureToastHolder() end,
+        preview = function() ns.TestToast() end,
+        unpreview = function() end,
+        size = function() return ns.TOAST_W, ns.TOAST_H end,
+        store = function(point, relPoint, x, y) ns.StoreToastPos(point, relPoint, x, y) end,
+        saved = function() return ns.db and ns.db.toastPos end,
+        clear = function() ns.db.toastPos = nil end,
+        apply = function() ns.PlaceToastHolder() end,
+        default = { point = "TOP", x = 0, y = -140 },
+    },
+}
+
+-- Blizzard's Edit Mode, through the embedded LibEditMode (src/libs): the frame gets the usual selection box.
+local function RegisterEditMode(m)
+    local lib = ns.LibEditMode
+    local f = lib and lib.AddFrame and lib.RegisterCallback and m.ensure()
+    if not f then return end
+    local added = pcall(lib.AddFrame, lib, f, function(_, _, point, x, y)
+        m.store(point, point, x, y) -- the library anchors to UIParent with the same point on both sides
+    end, { point = m.default.point, x = m.default.x, y = m.default.y }, m.label)
+    if added then
+        lib:RegisterCallback("enter", m.preview)
+        lib:RegisterCallback("exit", m.unpreview)
+    end
+end
+
+-- EllesmereUI's Unlock Mode.
+local function RegisterEllesmereUI(m)
+    local E = _G.EllesmereUI
+    if not (E and E.RegisterUnlockElements and E.MakeUnlockElement) then return end
+    pcall(E.RegisterUnlockElements, E, {
+        E.MakeUnlockElement({
+            key = m.key,
+            label = m.label,
+            group = "Private Friends List",
+            order = m.order,
+            noResize = true,
+            getFrame = m.ensure,
+            getSize = m.size,
+            isHidden = function() return false end,
+            savePos = function(_, point, relPoint, x, y) m.store(point, relPoint, x, y) end,
+            loadPos = function() return ValidPos(m.saved()) end,
+            clearPos = m.clear,
+            applyPos = m.apply,
+        }),
+    }, m.owner)
+    if E.RegisterUnlockModeListener then
+        pcall(E.RegisterUnlockModeListener, E, m.owner, function(active)
+            if active then m.preview() else m.unpreview() end
+        end)
+    end
+end
+
+-- ElvUI (/moveui), TukUI (/moveui) and SpartanUI (move mode) take over the frame's anchor and keep the position
+-- in their own profile, so our own placing and dragging step aside (frame.moverOwned).
+local function TakeOver(f, m, register)
+    f:ClearAllPoints()
+    f:SetPoint(m.default.point, UIParent, m.default.point, m.default.x, m.default.y) -- where the mover starts
+    if register() then
+        f.moverOwned = true
+        return true
+    end
+    m.apply() -- refused: back to our own position
+    return false
+end
+
+local function RegisterElvUI(m)
+    local registry = _G.ElvUI
+    local E = type(registry) == "table" and registry[1]
+    local f = type(E) == "table" and E.CreateMover and m.ensure()
+    if not f then return false end
+    return TakeOver(f, m, function()
+        return pcall(E.CreateMover, E, f, m.moverName .. "Mover", m.label, nil, nil, nil, "ALL,GENERAL")
+    end)
+end
+
+local function RegisterTukUI(m)
+    local registry = _G.Tukui
+    local T = type(registry) == "table" and registry[1]
+    local movers = type(T) == "table" and T.Movers
+    local f = movers and movers.RegisterFrame and m.ensure()
+    if not f then return false end
+    return TakeOver(f, m, function()
+        return pcall(movers.RegisterFrame, movers, f, m.label) -- TukUI needs a global frame name: both have one
+    end)
+end
+
+local function RegisterSpartanUI(m)
+    local SUI = _G.SUI
+    local moveIt = type(SUI) == "table" and SUI.GetModule and SUI:GetModule("MoveIt", true)
+    local f = moveIt and moveIt.CreateMover and m.ensure()
+    if not f then return false end
+    return TakeOver(f, m, function()
+        return pcall(moveIt.CreateMover, moveIt, f, m.moverName, m.label, nil, "Private Friends List")
+    end)
+end
+
+-- Called once after login, when every UI addon has loaded. Only one addon may own a frame's position, so the
+-- first full UI suite that takes it wins; the position-free editors (Edit Mode, EllesmereUI) always join.
+local function RegisterMovers()
+    for _, m in ipairs(MOVABLES) do
+        local ok = pcall(function()
+            if not (RegisterElvUI(m) or RegisterTukUI(m)) then
+                RegisterSpartanUI(m)
+            end
+            RegisterEllesmereUI(m)
+            RegisterEditMode(m)
+        end)
+        if not ok then m.apply() end
+    end
+end
+
+ns.RegisterMovers = RegisterMovers

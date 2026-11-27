@@ -1,0 +1,5 @@
+dist/
+*.zip
+*.png
+AGENTS.md
+.vscode/

@@ -1,0 +1,415 @@
+-- Fake WoW world for Private Friends List: several accounts / characters run the REAL addon files against a stub of the
+-- game. Modelled for real: one shared virtual clock and timers, events, addon whispers between online characters,
+-- the server's "No player named ..." line (or the TargetOffline send result) for offline ones, chat filters,
+-- account-wide saved variables, AFK/DND flags, zones, levels, the chat lockdown during boss fights.
+-- UI frames accept any method (visual only) so the windows can be built and read.
+local World = {}
+World.__index = World
+
+local OFFLINE_FMT = "No player named '%s' is currently playing."
+local RESULT = { Success = 0, AddonMessageThrottle = 3, AddOnMessageLockdown = 11, TargetOffline = 12 }
+
+local function lower(s) return (s:lower()) end
+
+function World.new(opts)
+    opts = opts or {}
+    return setmetatable({ now = 0, epoch = 1800000000, seq = 0, timers = {}, online = {}, accounts = {},
+        clients = {}, realm = "Testrealm", root = opts.root or ".", offlineResult = false, delivered = {} }, World)
+end
+
+function World:schedule(delay, fn, owner, interval)
+    self.seq = self.seq + 1
+    local t = { at = self.now + delay, fn = fn, seq = self.seq, owner = owner, interval = interval }
+    self.timers[#self.timers + 1] = t
+    return t
+end
+
+function World:advance(seconds)
+    local target = self.now + seconds
+    while true do
+        local best
+        for _, t in ipairs(self.timers) do
+            if not t.cancelled and t.at <= target and (not best or t.at < best.at or (t.at == best.at and t.seq < best.seq)) then
+                best = t
+            end
+        end
+        if not best then break end
+        self.now = math.max(self.now, best.at)
+        if best.interval then
+            self.seq = self.seq + 1
+            best.at, best.seq = best.at + best.interval, self.seq
+        else
+            best.cancelled = true
+        end
+        local ok, err = pcall(best.fn)
+        if not ok then
+            local c = best.owner
+            if c then c.errors[#c.errors + 1] = tostring(err) else error(err) end
+        end
+    end
+    self.now = target
+    local keep = {}
+    for _, t in ipairs(self.timers) do if not t.cancelled then keep[#keep + 1] = t end end
+    self.timers = keep
+end
+
+-- The addon's .toc in the root folder (its name follows the addon's folder name).
+function World:tocFile()
+    if not self.toc then
+        local windows = package.config:sub(1, 1) == "\\"
+        local cmd = windows and ('dir /b "' .. self.root:gsub("/", "\\") .. '\\*.toc" 2>nul')
+            or ('ls -1 "' .. self.root .. '"')
+        for name in io.popen(cmd):lines() do
+            if name:match("%.toc$") then self.toc = name end
+        end
+    end
+    return self.toc
+end
+
+function World:account(name)
+    local a = self.accounts[name]
+    if not a then
+        a = { name = name, db = nil }
+        self.accounts[name] = a
+    end
+    return a
+end
+
+-- ===== one logged-in character =====
+local function tolerantFrames(client)
+    local Frame = {}
+    local function make(kind, name, parent)
+        local f = setmetatable({ _kind = kind, _shown = kind ~= "GameTooltip", _scripts = {}, _events = {},
+            _text = "", _parent = parent, _alpha = 1 }, Frame)
+        if name then client.env[name] = f end
+        client.frames[#client.frames + 1] = f
+        return f
+    end
+    Frame.__index = function(_, key)
+        local m = rawget(Frame, key)
+        if m then return m end
+        if type(key) ~= "string" or not key:match("^%u") then return nil end
+        return function(self)
+            if key:sub(1, 3) == "Get" then return nil end
+            if key:sub(1, 2) == "Is" then return false end
+            return self
+        end
+    end
+    function Frame:Show() local was = self._shown; self._shown = true
+        local h = self._scripts.OnShow; if not was and h then h(self) end end
+    function Frame:Hide()
+        local was = self._shown
+        self._shown = false
+        local h = self._scripts.OnHide
+        if was and h then h(self) end
+    end
+    function Frame:SetShown(v) if v then self:Show() else self:Hide() end end
+    function Frame:IsShown() return self._shown end
+    function Frame:SetText(t) self._text = t == nil and "" or tostring(t) end
+    function Frame:GetText() return self._text end
+    function Frame:SetScript(n, fn) self._scripts[n] = fn end
+    function Frame:GetScript(n) return self._scripts[n] end
+    function Frame:RegisterEvent(ev) self._events[ev] = true end
+    function Frame:UnregisterEvent(ev) self._events[ev] = nil end
+    function Frame:CreateTexture() return make("Texture", nil, self) end
+    function Frame:CreateFontString() return make("FontString", nil, self) end
+    function Frame:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
+    function Frame:SetAlpha(a) self._alpha = a end
+    function Frame:GetAlpha() return self._alpha end
+    function Frame:SetTexture(t) self._texture = t end
+    function Frame:SetDesaturated(v) self._desaturated = v end
+    function Frame:SetTextColor(r, g, b) self._color = { r, g, b } end
+    function Frame:SetWidth(w) self._w = w end
+    function Frame:SetHeight(h) self._h = h end
+    function Frame:SetSize(w, h) self._w, self._h = w, h end
+    function Frame:GetWidth() return self._w or 0 end
+    function Frame:GetHeight() return self._h or 0 end
+    function Frame:GetStringWidth() return #self._text * 6 end
+    function Frame:SetChecked(v) self._checked = v end
+    function Frame:GetChecked() return self._checked end
+    function Frame:SetValue(v) self._value = v end
+    function Frame:GetValue() return self._value or 0 end
+    function Frame:GetFont() return "Fonts/FRIZQT__.TTF", 12, "" end
+    function Frame:Click(button) local h = self._scripts.OnClick; if h then h(self, button or "LeftButton") end end
+    client.makeFrame = make
+end
+
+function World:login(accountName, charName, opts)
+    opts = opts or {}
+    local world = self
+    local account = self:account(accountName)
+    local client = { name = charName, realm = opts.realm or self.realm, class = opts.class or "WARRIOR",
+        level = opts.level or 60, version = opts.version, zone = opts.zone or "Orgrimmar", afk = false, dnd = false, locked = false,
+        frames = {}, errors = {}, chat = {}, sent = {}, filters = {}, account = account, world = self }
+    setmetatable(client, World.clientMeta)
+    client.full = charName .. "-" .. client.realm
+    client.key = lower(client.full)
+    local env = {}
+    client.env = env
+    tolerantFrames(client)
+    for _, k in ipairs({ "type", "pcall", "xpcall", "ipairs", "pairs", "next", "select", "tostring", "tonumber",
+        "string", "table", "math", "error", "assert", "setmetatable", "getmetatable", "rawget", "rawset", "unpack" }) do
+        env[k] = _G[k]
+    end
+    env._G = env
+    env.wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
+    setmetatable(env, { __index = function() return nil end })
+
+    env.GetTime = function() return world.now end
+    env.time = function() return world.epoch + math.floor(world.now) end
+    env.C_Timer = {
+        After = function(d, fn) world:schedule(d, fn, client) end,
+        NewTicker = function(d, fn)
+            local t = world:schedule(d, fn, client, d)
+            return { Cancel = function() t.cancelled = true end }
+        end,
+    }
+    env.issecretvalue = function() return false end
+    env.UIParent = client.makeFrame("Frame", "UIParent")
+    env.CreateFrame = function(kind, name, parent) return client.makeFrame(kind, name, parent) end
+    env.GameTooltip = client.makeFrame("GameTooltip", "GameTooltip")
+    env.UISpecialFrames = {}
+    env.SOUNDKIT = { UI_BNET_TOAST = 18019 }
+    env.PlaySound = function() client.sounds = (client.sounds or 0) + 1 end
+    env.IsShiftKeyDown = function() return client.shift == true end
+    env.IsControlKeyDown = function() return client.ctrl == true end
+    env.GetLocale = function() return client.locale or "enUS" end
+    env.RAID_CLASS_COLORS = setmetatable({}, { __index = function() return { r = 1, g = 1, b = 1 } end })
+    env.ERR_CHAT_PLAYER_NOT_FOUND_S = OFFLINE_FMT
+    env.Enum = { SendAddonMessageResult = RESULT }
+    env.SlashCmdList = {}
+    env.ChatFrame_SendTell = function(name) client.tellTarget = name end
+
+    -- Battle.net friends = other accounts (World:befriend); an account that appears offline shows as offline
+    local function bnetList()
+        local out = {}
+        for _, other in ipairs(account.friends or {}) do out[#out + 1] = world:account(other) end
+        return out
+    end
+    env.BNGetNumFriends = function() return #bnetList() end
+    env.BNET_CLIENT_WOW = "WoW"
+    env.C_BattleNet = {
+        GetFriendAccountInfo = function(i) local a = bnetList()[i]; return a and { accountName = a.name } end,
+        GetFriendNumGameAccounts = function() return 1 end,
+        GetFriendGameAccountInfo = function(i)
+            local a = bnetList()[i]
+            local c = a and world:onlineChar(a)
+            if not c or a.appearOffline then return { isOnline = false, clientProgram = "BSAp" } end
+            return { isOnline = true, clientProgram = "WoW", characterName = c.name, realmName = c.realm }
+        end,
+    }
+    env.C_FriendList = { GetNumFriends = function() return 0 end }
+    client.popups = {}
+    env.StaticPopupDialogs = {}
+    env.StaticPopup_Show = function(which, text)
+        local d = { which = which, text = text }
+        client.popups[#client.popups + 1] = d
+        return d
+    end
+
+    env.DEFAULT_CHAT_FRAME = { AddMessage = function(_, text) client.chat[#client.chat + 1] = text end }
+    env.ChatFrame_AddMessageEventFilter = function(ev, fn)
+        client.filters[ev] = client.filters[ev] or {}
+        table.insert(client.filters[ev], fn)
+    end
+
+    env.UnitName = function(u) if u == "player" then return client.name end end
+    env.UnitClass = function(u) if u == "player" then return client.class, client.class end end
+    env.UnitLevel = function(u) if u == "player" then return client.level end end
+    env.UnitIsAFK = function(u) return u == "player" and client.afk end
+    env.UnitIsDND = function(u) return u == "player" and client.dnd end
+    env.GetRealZoneText = function() return client.zone end
+    env.GetSubZoneText = function() return client.subzone or "" end
+    env.UnitXP = function() return client.xp or 0 end
+    env.UnitXPMax = function() return 1000 end
+    env.UnitIsDeadOrGhost = function() return client.dead == true end
+    env.UnitRace = function() return "Human", "Human", client.raceID or 1 end
+    env.GetGuildInfo = function() return client.guild end
+    env.GetAverageItemLevel = function() return client.ilvl or 0, client.ilvl or 0 end
+    env.GetProfessions = function() return client.prof1 and 1 or nil end
+    env.GetProfessionInfo = function() return client.prof1, 0, client.prof1rank end
+    env.IsInInstance = function() return client.instance ~= nil, client.instance or "none" end
+    env.IsInGroup = function() return (client.groupSize or 0) > 0 end
+    env.IsInRaid = function() return false end
+    env.GetNumGroupMembers = function() return client.groupSize or 0 end
+    env.GetMaxPlayerLevel = function() return 60 end
+    env.LOCALIZED_CLASS_NAMES_MALE = { ROGUE = "Łotrzyk", WARRIOR = "Wojownik", MAGE = "Mag", PRIEST = "Kapłan" }
+    env.CLASS_ICON_TCOORDS = setmetatable({}, { __index = function() return { 0, 1, 0, 1 } end })
+    env.C_CreatureInfo = { GetRaceInfo = function(id) return { raceName = id == 1 and "Człowiek" or "Ork" } end }
+    env.HideUIPanel = function() end
+    env.GetNormalizedRealmName = function() return client.realm end
+    env.GetRealmName = function() return client.realm end
+
+    -- LibDataBroker / LibDBIcon stand-ins (the real libraries are only load-tested)
+    local broker = {}
+    client.broker = broker
+    local button = { icon = client.makeFrame("Texture") }
+    env.LibStub = function(name)
+        if name == "LibDataBroker-1.1" then
+            return { NewDataObject = function(_, _, obj) for k, v in pairs(obj) do broker[k] = v end return broker end }
+        elseif name == "LibDBIcon-1.0" then
+            return { Register = function() end, GetMinimapButton = function() return button end,
+                Show = function() client.minimapShown = true end, Hide = function() client.minimapShown = false end }
+        end
+    end
+    client.minimapButton = button
+
+    env.C_AddOns = { GetAddOnMetadata = function(_, field)
+        if field == "Version" then return client.version or world.tocVersion end
+    end }
+
+    env.C_ChatInfo = {
+        RegisterAddonMessagePrefix = function() return true end,
+        InChatMessagingLockdown = function() return client.locked end,
+        SendAddonMessage = function(prefix, text, channel, target)
+            return world:sendAddon(client, prefix, text, channel, target)
+        end,
+    }
+
+    if opts.setup then opts.setup(env, client) end -- a test can add globals (e.g. a fake ElvUI) before loading
+
+    -- load the addon (.toc order, libraries skipped)
+    local ns = {}
+    client.ns = ns
+    if not world.tocVersion then
+        for line in io.lines(self.root .. "/" .. world:tocFile()) do
+            world.tocVersion = world.tocVersion or line:match("^## Version:%s*(%S+)")
+        end
+    end
+    for line in io.lines(self.root .. "/" .. world:tocFile()) do
+        local f = line:match("^(%S+%.lua)%s*$")
+        if f and not f:find("/libs/", 1, true) then
+            local chunk, err = loadfile(self.root .. "/" .. f, "t", env)
+            if not chunk then error(err) end
+            chunk("PrivateFriendsList", ns)
+        end
+    end
+    env.PrivateFriendsListDB = account.db
+    self.clients[#self.clients + 1] = client
+    self.online[client.key] = client
+    client:fire("ADDON_LOADED", "PrivateFriendsList")
+    client:fire("PLAYER_LOGIN")
+    account.db = env.PrivateFriendsListDB
+    return client
+end
+
+local Client = {}
+function Client.fire(client, event, ...)
+    for _, f in ipairs(client.frames) do
+        if f._events[event] and f._scripts.OnEvent then
+            local ok, err = pcall(f._scripts.OnEvent, f, event, ...)
+            if not ok then client.errors[#client.errors + 1] = event .. ": " .. tostring(err) end
+        end
+    end
+end
+function Client.slash(client, text)
+    local cmd, rest = text:match("^(/%S+)%s*(.*)$")
+    for key, fn in pairs(client.env.SlashCmdList) do
+        for i = 1, 3 do
+            if client.env["SLASH_" .. key .. i] == cmd then fn(rest); return true end
+        end
+    end
+    error("unknown slash command " .. text)
+end
+function Client.chatText(client) return table.concat(client.chat, "\n") end
+-- All text of the addon's frames that are visible on screen right now (a frame and all its parents shown).
+function Client.screen(client)
+    local out = {}
+    for _, f in ipairs(client.frames) do
+        local visible, x = true, f
+        while x do
+            if not x._shown then visible = false break end
+            x = x._parent
+        end
+        if visible and f._text ~= "" then out[#out + 1] = f._text end
+    end
+    return table.concat(out, "\n")
+end
+function Client.setAFK(client, v) client.afk = v; client:fire("PLAYER_FLAGS_CHANGED", "player") end
+function Client.setDND(client, v) client.dnd = v; client:fire("PLAYER_FLAGS_CHANGED", "player") end
+function Client.setZone(client, z) client.zone = z; client:fire("ZONE_CHANGED_NEW_AREA") end
+function Client.levelUp(client) client.level = client.level + 1; client:fire("PLAYER_LEVEL_UP", client.level) end
+-- the row the window / tooltip would show for a person (by display name)
+function Client.row(client, name)
+    for _, r in ipairs(client.ns.Rows()) do
+        if r.name == name then return r end
+    end
+    return nil
+end
+function Client.status(client, name)
+    local r = client:row(name)
+    return r and r.status or "missing"
+end
+World.clientMeta = { __index = Client }
+
+function World:onlineChar(account)
+    for _, c in pairs(self.online) do
+        if c.account == account then return c end
+    end
+    return nil
+end
+
+-- Both accounts see each other on their Battle.net friend list.
+function World:befriend(a, b)
+    local A, B = self:account(a), self:account(b)
+    A.friends = A.friends or {}
+    B.friends = B.friends or {}
+    table.insert(A.friends, b)
+    table.insert(B.friends, a)
+end
+
+-- Clicks a button of the oldest open invitation pop-up ("accept" or "ignore").
+function World.answerPopup(client, choice)
+    local d = table.remove(client.popups, 1)
+    assert(d, "no pop-up open")
+    local def = client.env.StaticPopupDialogs[d.which]
+    if choice == "accept" then def.OnAccept(d, d.data) else def.OnCancel(d, d.data) end
+    def.OnHide(d)
+    return d
+end
+
+-- Logging out: PLAYER_LOGOUT (the addon may still send), then the character is gone. crash = no PLAYER_LOGOUT.
+function World:logout(client, crash)
+    if not crash then
+        client:fire("PLAYER_LOGOUT")
+    end
+    client.account.db = client.env.PrivateFriendsListDB
+    self.online[client.key] = nil
+    client.gone = true
+    for _, t in ipairs(self.timers) do
+        if t.owner == client then t.cancelled = true end
+    end
+end
+
+function World:sendAddon(from, prefix, text, channel, target)
+    if from.gone then return RESULT.Success end
+    if from.locked then return RESULT.AddOnMessageLockdown end
+    assert(channel == "WHISPER", "only whispers expected, got " .. tostring(channel))
+    assert(#text <= 255, "addon message longer than 255 bytes")
+    from.sent[#from.sent + 1] = { prefix = prefix, text = text, target = target, t = self.now }
+    local key = lower(target:find("-", 1, true) and target or (target .. "-" .. from.realm))
+    local to = self.online[key]
+    if to then
+        self:schedule(0.2, function()
+            if to.gone or to.locked then return end -- in a boss fight the addon only sees secret values
+            self.delivered[#self.delivered + 1] = { from = from.name, to = to.name, text = text }
+            to:fire("CHAT_MSG_ADDON", prefix, text, "WHISPER", from.full)
+        end, to)
+        return RESULT.Success
+    end
+    if self.offlineResult then
+        return RESULT.TargetOffline
+    end
+    self:schedule(0.1, function()
+        local msg = OFFLINE_FMT:format(target)
+        local hidden = false
+        for _, fn in ipairs(from.filters.CHAT_MSG_SYSTEM or {}) do
+            if fn(nil, "CHAT_MSG_SYSTEM", msg) then hidden = true end
+        end
+        if not hidden then from.chat[#from.chat + 1] = "[system] " .. msg end
+        from:fire("CHAT_MSG_SYSTEM", msg)
+    end, from)
+    return RESULT.Success
+end
+
+return World

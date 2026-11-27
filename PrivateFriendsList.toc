@@ -1,0 +1,38 @@
+## Interface: 16001
+## Title: Private Friends List
+## Notes: A private friend list that works without the Blizzard friend list: who is online, on which character (class, level, race), where, AFK / DND, with a minimap button. Everyone on the list needs the addon. /pfl
+## Notes-plPL: Prywatna lista znajomych niezależna od listy Blizzarda: kto jest online, na jakiej postaci, gdzie, AFK / DND, z ikonką przy minimapie. Każdy z listy potrzebuje addonu. /pfl
+## Category: Social
+## OptionalDeps: EllesmereUI, ElvUI, Tukui, SpartanUI
+## X-License: MIT
+## IconTexture: Interface/AddOns/PrivateFriendsList/icon.tga
+## Author: Monratis
+## X-Website: https://github.com/Monratis/Wow-Forever-Private-Friend-List
+## Version: 1.2.0
+## SavedVariables: PrivateFriendsListDB
+src/libs/LibStub/LibStub.lua
+src/libs/CallbackHandler-1.0/CallbackHandler-1.0.lua
+src/libs/LibDataBroker-1.1/LibDataBroker-1.1.lua
+src/libs/LibDBIcon-1.0/LibDBIcon-1.0.lua
+src/libs/LibEditMode/namespaced.lua
+src/libs/LibEditMode/embed.xml
+src/Core.lua
+src/Locale.lua
+src/locales/enUS.lua
+src/locales/plPL.lua
+src/locales/deDE.lua
+src/locales/frFR.lua
+src/locales/esES.lua
+src/locales/ruRU.lua
+src/Theme.lua
+src/Widgets.lua
+src/Roster.lua
+src/Toast.lua
+src/Comm.lua
+src/Friends.lua
+src/Settings.lua
+src/UI.lua
+src/Minimap.lua
+src/Panel.lua
+src/Movers.lua
+src/Main.lua
