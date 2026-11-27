@@ -7,10 +7,38 @@ Everyone on the list needs the addon.
 
 ## Install
 
-1. Download `PrivateFriendsList-v<version>.zip` from
-   [Releases](https://github.com/Monratis/Wow-Forever-Private-Friend-List/releases/latest).
-2. Extract it into `<WoW Forever>\_forever_\Interface\AddOns\` (you get a `PrivateFriendsList` folder there).
-3. Restart the game, then type `/pfl` (or `/pfl demo` to see a sample list first).
+1. Download `PrivateFriendsList-v<version>-forever.zip` from
+   [Releases](https://github.com/Monratis/Wow-Forever-Private-Friend-List/releases/latest)
+   (under **Assets**; not the "Source code" zip).
+2. Close the game (or at least log out to the character screen).
+3. Extract the zip into the **AddOns** folder of WoW Forever:
+
+   ```
+   <your WoW folder>\_forever_\Interface\AddOns\
+   ```
+
+   for example `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\`.
+   The zip already contains the `PrivateFriendsList` folder, so extract it **directly into `AddOns`**.
+   You should end up with:
+
+   ```
+   _forever_\Interface\AddOns\PrivateFriendsList\PrivateFriendsList.toc
+   _forever_\Interface\AddOns\PrivateFriendsList\src\...
+   ```
+
+4. Start the game. On the character screen click **AddOns** and make sure **Private Friends List** is enabled.
+5. In game type `/pfl` (or `/pfl demo` to see a sample list first). Everyone on your list needs the addon too.
+
+**It does not show up?**
+
+- The folder is nested twice (`AddOns\PrivateFriendsList\PrivateFriendsList\...`): move the inner folder up so the
+  `.toc` file sits directly in `AddOns\PrivateFriendsList\`.
+- It went into the wrong game folder: WoW Forever uses `_forever_`, not `_retail_` or `_classic_`.
+- The folder name must be exactly `PrivateFriendsList` (no `-v1.2.0` or `-main` added by the download).
+- "Out of date" on the AddOns screen: tick **Load out of date AddOns** at the top of that screen.
+
+**Updating:** delete the old `AddOns\PrivateFriendsList` folder, then extract the new zip the same way. Your list and
+settings are kept (they live in the `WTF` folder, not in the addon folder).
 
 ## What it shows
 

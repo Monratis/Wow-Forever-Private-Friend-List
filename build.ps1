@@ -1,12 +1,22 @@
 <#
 .SYNOPSIS
-    Builds PrivateFriendsList into dist/PrivateFriendsList-v<version>.zip and dist/PrivateFriendsList.zip.
+    Checks and builds PrivateFriendsList into dist/PrivateFriendsList-v<version>.zip and dist/PrivateFriendsList.zip.
+.DESCRIPTION
+    1. Runs check.ps1 (syntax, imports, load test, translations, simulator scenarios) - stops on any problem.
+    2. Builds the zip with PrivateFriendsList/ as its root folder.
+    3. With -Deploy: extracts that same zip into the game's AddOns folder (like Who Won That's workflow), replacing
+       only the PrivateFriendsList folder. Other addons, WTF and saved variables are never touched.
 .PARAMETER Deploy
-    Also replaces the addon folder in the game (only that folder; other addons are never touched).
+    Install the freshly built zip into the game.
+.PARAMETER SkipCheck
+    Build without running check.ps1 first (not recommended).
+.EXAMPLE
+    powershell -ExecutionPolicy Bypass -File build.ps1 -Deploy
 #>
 param(
     [string]$OutputDir = "dist",
     [switch]$Deploy,
+    [switch]$SkipCheck,
     [string]$AddOnsDir = "G:\World of Warcraft\_forever_\Interface\AddOns"
 )
 $ErrorActionPreference = "Stop"
@@ -15,6 +25,14 @@ $addonName = "PrivateFriendsList"
 $tocPath = Join-Path $root "$addonName.toc"
 $version = ((Select-String -Path $tocPath -Pattern '## Version:\s*(.+)' | Select-Object -First 1).Matches.Groups[1].Value).Trim()
 
+# ----- 1. checks -----
+if (-not $SkipCheck) {
+    Write-Host "Checking $addonName $version" -ForegroundColor Cyan
+    & powershell -ExecutionPolicy Bypass -File (Join-Path $root "check.ps1")
+    if ($LASTEXITCODE -ne 0) { throw "check.ps1 found problems - nothing was built or deployed." }
+}
+
+# ----- 2. build -----
 $outDir = Join-Path $root $OutputDir
 $stageRoot = Join-Path $outDir "stage"
 $stageDir = Join-Path $stageRoot $addonName
@@ -36,7 +54,6 @@ foreach ($file in $tocFiles) {
     if (-not (Test-Path $src)) { throw "Listed in the .toc but missing: $file" }
     $dest = Join-Path $stageDir $file
     New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null
-    if (Test-Path $dest) { continue }
     Copy-Item $src $dest
     Write-Host "  + $file" -ForegroundColor Gray
 }
@@ -46,12 +63,19 @@ $latestZip = Join-Path $outDir "$addonName.zip"
 foreach ($z in @($versionZip, $latestZip)) { if (Test-Path $z) { Remove-Item -Force $z } }
 Compress-Archive -Path $stageDir -DestinationPath $versionZip
 Copy-Item $versionZip $latestZip -Force
-
-if ($Deploy) {
-    $target = Join-Path $AddOnsDir $addonName
-    if (Test-Path $target) { Remove-Item -Recurse -Force $target }
-    Copy-Item -Recurse $stageDir $AddOnsDir
-    Write-Host "Deployed to $target" -ForegroundColor Green
-}
 Remove-Item -Recurse -Force $stageRoot
-Write-Host "Done: $versionZip" -ForegroundColor Green
+Write-Host "Built: $versionZip" -ForegroundColor Green
+
+# ----- 3. deploy: extract the zip into the game -----
+if ($Deploy) {
+    if (-not (Test-Path $AddOnsDir)) { throw "AddOns folder not found: $AddOnsDir" }
+    $target = Join-Path $AddOnsDir $addonName
+    if (Test-Path $target) { Remove-Item -Recurse -Force $target } # only our own folder: no stale files stay behind
+    Expand-Archive -Path $latestZip -DestinationPath $AddOnsDir -Force
+    # the installed copy must list exactly the files of the .toc
+    $missing = Get-Content (Join-Path $target "$addonName.toc") | Where-Object { $_ -match '\.(lua|xml)\s*$' } |
+        ForEach-Object { $_.Trim() } | Where-Object { -not (Test-Path (Join-Path $target $_)) }
+    if ($missing) { throw "Installed copy is missing: $($missing -join ', ')" }
+    Write-Host "Deployed $addonName $version to $target" -ForegroundColor Green
+    Write-Host "In game: /reload (restart the game if the .toc file list changed)." -ForegroundColor Gray
+}
