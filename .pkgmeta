@@ -14,6 +14,8 @@ ignore:
   - "AGENTS.md"
   - "build.ps1"
   - "check.ps1"
+  - "CURSEFORGE_DESCRIPTION.md"
   - "dist"
   - "tools"
   - "images"
+  - "logo.png"

@@ -1,8 +1,9 @@
 name: Check & Release
 
 # Every push and pull request: syntax, luacheck, load test, translations and the simulator scenarios.
-# A tag "v*" (e.g. v1.2.0) additionally builds the addon zip with the BigWigs packager and publishes it as a
-# GitHub release (release notes = CHANGELOG.md). Nothing is uploaded anywhere else.
+# A tag "v*" (e.g. v1.3.1.2) additionally builds the addon zip with the BigWigs packager and publishes it as a
+# GitHub release and, when the repository secret CURSE (a CurseForge API token) is set, uploads it to CurseForge
+# (project id: X-Curse-Project-ID in the .toc). Release notes = CHANGELOG.md.
 
 on:
   push:
@@ -83,7 +84,8 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Run BigWigs Packager (GitHub release only)
+      - name: Run BigWigs Packager (GitHub release + CurseForge)
         uses: BigWigsMods/packager@v2
         env:
+          CF_API_KEY: ${{ secrets.CURSE }}
           GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}

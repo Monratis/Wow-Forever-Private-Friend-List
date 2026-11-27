@@ -114,7 +114,8 @@ English (default), Polish, German, French, Spanish, Russian, or the game's langu
 1. Bump `## Version:` in `PrivateFriendsList.toc` and add a `## <version>` section at the top of `CHANGELOG.md`.
 2. Commit, then tag and push: `git tag v1.2.1 && git push origin main v1.2.1`.
 3. The workflow checks that the tag, the `.toc` version and the changelog agree, builds the zip with the
-   BigWigs packager and publishes it as a GitHub release.
+   BigWigs packager, publishes it as a GitHub release and uploads it to CurseForge (project `X-Curse-Project-ID` in the
+   `.toc`; needs the repository secret `CURSE`, a CurseForge API token).
 
 ## License
 

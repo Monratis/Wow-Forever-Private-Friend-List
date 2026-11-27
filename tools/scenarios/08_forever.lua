@@ -102,4 +102,26 @@ return {
         t.eq(db.client.me, "Monra-Greytusk")
         t.eq(db.client.unitName, "Monra")
     end },
+
+    { "I add someone, they click Add: both lists have each other, nothing else to do", function(w, t)
+        forever(w)
+        local me = w:login("me", "Monra", { surname = "Greytusk" })
+        local brax = w:login("brax", "Braxigar", { surname = "Stonehoof" })
+        me:slash("/pfl add Braxigar Stonehoof")
+        w:advance(5)
+        t.eq(#brax.popups, 1, "he gets the invitation")
+        t.eq(brax:status("Monra Greytusk"), "missing", "not on his list before he answers")
+        w.answerPopup(brax, "accept")
+        w:advance(20)
+        t.eq(brax:status("Monra Greytusk"), "online", "I am on his list now")
+        t.eq(me:status("Braxigar Stonehoof"), "online", "and he is on mine, both see each other")
+        t.eq(#me.popups, 0, "no invitation back to me")
+        -- after a relog both still have each other
+        w:logout(brax)
+        w:advance(30)
+        brax = w:login("brax", "Braxigar", { surname = "Stonehoof" })
+        w:advance(20)
+        t.eq(brax:status("Monra Greytusk"), "online")
+        t.eq(me:status("Braxigar Stonehoof"), "online")
+    end },
 }
