@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1.2
+
+- Now also on CurseForge: install and update it with the CurseForge app (or WowUp) instead of downloading each
+  version from GitHub.
+
 ## 1.3.1.1
 
 - Every person has a bar of their own, in the list and in "Friends...": a dark background with a strip in their
