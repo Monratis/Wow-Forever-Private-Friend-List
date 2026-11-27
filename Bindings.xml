@@ -1,0 +1,5 @@
+<Bindings>
+	<Binding name="PRIVATEFRIENDSLIST_TOGGLE" header="PRIVATEFRIENDSLIST" category="ADDONS">
+		SlashCmdList.PRIVATEFRIENDSLIST("")
+	</Binding>
+</Bindings>

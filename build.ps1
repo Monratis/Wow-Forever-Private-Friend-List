@@ -40,7 +40,7 @@ if (Test-Path $stageRoot) { Remove-Item -Recurse -Force $stageRoot }
 New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
 Write-Host "Building $addonName $version" -ForegroundColor Cyan
 
-foreach ($file in @("$addonName.toc", "README.md", "LICENSE", "CHANGELOG.md", "icon.tga")) {
+foreach ($file in @("$addonName.toc", "Bindings.xml", "README.md", "LICENSE", "CHANGELOG.md", "icon.tga")) {
     $src = Join-Path $root $file
     if (Test-Path $src) { Copy-Item $src $stageDir; Write-Host "  + $file" -ForegroundColor Gray }
 }

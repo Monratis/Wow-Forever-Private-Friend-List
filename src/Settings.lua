@@ -76,6 +76,8 @@ local function BuildSettings(parent)
     Check(RIGHT_X, "showOffline", "opt_offline", nil, function() ns.UpdateUI() end)
     Check(RIGHT_X, "showDetails", "opt_details", nil, function() ns.UpdateUI() end)
     Check(RIGHT_X, "lockWindow", "opt_lock", "opt_lock_tip")
+    Check(RIGHT_X, "withFriends", "opt_withfriends", "opt_withfriends_tip")
+    Check(RIGHT_X, "dockFriends", "opt_dock", "opt_dock_tip")
     Place(W.Checkbox(page, L("opt_minimap"),
         function() return not ns.db.minimap.hide end,
         function(v) ns.ToggleMinimapButton(v) end), RIGHT_X, LINE)
@@ -93,6 +95,7 @@ local function BuildSettings(parent)
         function() return ns.db.lang end,
         function(v)
             ns.db.lang = v
+            ns.db.langPicked = true -- a real choice: never replaced by a new default
             ns.Print(L("lang_reload"))
         end, COL_W - 8), RIGHT_X, 28, 4)
 
