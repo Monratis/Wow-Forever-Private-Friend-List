@@ -8,7 +8,8 @@ local MAX_TOASTS = 4
 local TOAST_W, TOAST_H, GAP = 320, 28, 4
 local MIN_W, MAX_W = 200, 560 -- a pop-up grows with its text between these
 local FADE = 0.8
-local DEFAULT_POS = { point = "TOP", relPoint = "TOP", x = 0, y = -140 }
+local DEFAULT_POS = { point = "TOP", relPoint = "TOP", x = 0, y = -60 }
+ns.TOAST_DEFAULT_POS = DEFAULT_POS -- the movers reset to this too
 
 local STATUS_ICON = {
     online = "Interface\\FriendsFrame\\StatusIcon-Online",

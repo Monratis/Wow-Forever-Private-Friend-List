@@ -26,6 +26,9 @@ return {
         t.eq(ch.level, 42)
         t.eq(ch.raceID, 1)
         t.eq(ch.xp, 63)
+        local tip = {}
+        for _, l in ipairs(me.ns.RowTooltipLines(me:row("Kaelen"))) do tip[#tip + 1] = l[2] or "" end
+        t.has(table.concat(tip, "\n"), "(63% XP)", "XP is how much of the level is done")
         t.eq(ch.zone, "Stranglethorn Vale")
         t.eq(ch.subzone, "Booty Bay")
         t.eq(ch.inst, "p")
@@ -37,10 +40,37 @@ return {
         me.ns.ShowWindow()
         local screen = me:screen()
         t.has(screen, "Łotrzyk")
-        t.has(screen, "Człowiek")
-        t.has(screen, "poz. 42")
+        t.lacks(screen, "Człowiek", "the row shows the class only; the race is in the tooltip")
+        t.lacks(screen, "poz. 42", "the level sits in its own column")
+        t.has(screen, "\n42\n")
         t.has(screen, "Stranglethorn Vale - Booty Bay")
         t.has(screen, "Lochy, drużyna 3/5")
+    end },
+
+    { "row: class only, level under the status dot, colored tooltip", function(w, t)
+        local me = friends(w, { class = "SHAMAN", level = 57, zone = "Mount Hyjal" })
+        local luk = w.online["kaelen-testrealm"]
+        luk.guild = "Nocne Wilki"
+        luk:fire("PLAYER_GUILD_UPDATE")
+        w:advance(20)
+        me.ns.ShowWindow()
+        local r = me:row("Kaelen")
+        local line = me.ns.RowCharLine(r, false)
+        t.has(line, "Szaman")
+        t.lacks(line, "Kaelen", "the same name is not said twice")
+        me.ns.SetLabel(r.key, "Ziomek")
+        t.has(me.ns.RowCharLine(me:row("Ziomek"), false), "Kaelen", "a different name (label or alt) stays")
+        me.ns.SetLabel(r.key, "")
+        t.lacks(line, "Człowiek", "no race in the row")
+        t.lacks(line, "57", "no level in the row")
+        local tip = {}
+        for _, l in ipairs(me.ns.RowTooltipLines(r)) do tip[#tip + 1] = l[1] .. " = " .. (l[2] or "") end
+        tip = table.concat(tip, "\n")
+        t.has(tip, "|cff4dff4d", "status in green")
+        t.has(tip, "|cffffd10057|r", "level in gold")
+        t.has(tip, "|cff40ff40<Nocne Wilki>|r", "guild in green")
+        t.has(tip, "Człowiek", "race in the tooltip")
+        t.has(tip, "|cffffe680Mount Hyjal|r", "zone colored")
     end },
 
     { "privacy switches keep zone, group, guild and gear to yourself", function(w, t)
@@ -67,7 +97,7 @@ return {
         me.ns.ShowWindow()
         local screen = me:screen()
         t.has(screen, "Kaelen")
-        t.has(screen, "poz. 42")
+        t.has(screen, "\n42\n", "the level under the status dot")
         t.has(screen, "ostatnio")
         t.has(screen, "Duskwood")
     end },

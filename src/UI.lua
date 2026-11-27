@@ -6,9 +6,10 @@ local L, Theme, W = ns.L, ns.Theme, ns.W
 
 local MIN_W, MAX_W = 440, 760
 local MIN_SCALE, MAX_SCALE = 0.7, 1.5
-local ROW_FULL, ROW_SHORT = 40, 24
+local ROW_FULL, ROW_SHORT = 40, 30 -- short rows still fit the level under the status dot
 local MAX_ROWS = 10 -- more people scroll with the mouse wheel
 local DEFAULT_POS = { point = "CENTER", relPoint = "CENTER", x = 0, y = 80 }
+ns.WINDOW_DEFAULT_POS = DEFAULT_POS -- the movers reset to this too
 
 local win
 local rows = {}
@@ -32,21 +33,23 @@ local function GroupText(group)
     return nil
 end
 
-local function RaceClass(ch)
-    local race, class = ns.RaceName(ch.raceID), ns.ClassName(ch.class)
-    if race and class then return race .. " " .. class end
-    return class or race
+-- "Name  Warrior" (class-colored name; grey for someone offline). The level has its own column under the status
+-- dot and the race is in the tooltip, so the line stays short. When the character has the person's name, the name
+-- is not said twice: only the class, in its color.
+local function CharLine(r, dim)
+    local ch = r.char
+    local name = ns.DisplayName(ch.name)
+    local class = ns.ClassName(ch.class)
+    if name == r.name then
+        if not class then return "" end
+        return dim and ("|cff8c8c8c" .. class .. "|r") or ns.ColorName(class, ch.class)
+    end
+    if dim then
+        return "|cff8c8c8c" .. name .. (class and ("  " .. class) or "") .. "|r"
+    end
+    return ns.ColorName(name, ch.class) .. (class and ("  |cffc8c8c8" .. class .. "|r") or "")
 end
-
--- "Name  lvl 42  Human Warrior" (class-colored name; grey for someone offline).
-local function CharLine(ch, dim)
-    local parts = { dim and ns.DisplayName(ch.name) or ns.ColorName(ns.DisplayName(ch.name), ch.class) }
-    if ch.level and ch.level > 0 then parts[#parts + 1] = L("lv", ch.level) end
-    local rc = RaceClass(ch)
-    if rc then parts[#parts + 1] = rc end
-    local text = table.concat(parts, "  ")
-    return dim and ("|cff8c8c8c" .. text .. "|r") or text
-end
+ns.RowCharLine = CharLine
 
 local function Where(ch)
     if not ch.zone then return nil end
@@ -83,60 +86,89 @@ local function DetailText(r)
 end
 
 -- ----- tooltip with everything we know -----
-local function AddLine(left, right)
-    GameTooltip:AddDoubleLine(left, right, 0.7, 0.7, 0.7, 1, 1, 1)
-end
+-- Values carry their own colors (labels stay grey), so the tooltip reads at a glance.
+local STATUS_COLOR = {
+    online = "ff4dff4d", silent = "ff8cbf8c", afk = "ffff9933", dnd = "ffff5555", offline = "ff8c8c8c",
+    unknown = "ff8c8c8c",
+}
+local C_GOLD, C_XP, C_GUILD, C_ILVL = "ffffd100", "ffb48cff", "ff40ff40", "ff66ccff"
+local C_PROFS, C_VERSION, C_ZONE, C_GROUP, C_HINT = "ffe0c080", "ff9d9d9d", "ffffe680", "ff88bbff", "ff80ccff"
 
-local function RowTooltip(row)
-    local r = row.data
-    if not r or not GameTooltip then return end
+local function Paint(color, text) return "|c" .. color .. text .. "|r" end
+
+-- The tooltip as data: { left, right } pairs, { text } for a single line (" " is a gap).
+local function TooltipLines(r)
+    local out = {}
+    local function pair(left, right) out[#out + 1] = { left, right } end
     local ch = r.char
-    GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
-    GameTooltip:AddDoubleLine(r.name, ns.StatusText(r.status), 1, 0.82, 0, 0.8, 0.8, 0.8)
+    pair(Paint(C_GOLD, r.name), Paint(STATUS_COLOR[r.status] or STATUS_COLOR.offline, ns.StatusText(r.status)))
     if ch then
-        AddLine(L("tt_char"), ns.ColorName(ns.DisplayName(ch.name), ch.class))
+        pair(L("tt_char"), ns.ColorName(ns.DisplayName(ch.name), ch.class))
         if ch.level then
-            local lvl = tostring(ch.level)
+            local lvl = Paint(C_GOLD, tostring(ch.level))
             local maxLevel = GetMaxPlayerLevel and GetMaxPlayerLevel() or 60
             if ch.xp and ns.IsPresent(r.status) and ch.level < maxLevel then
-                lvl = lvl .. "  " .. L("tt_xp", ch.xp)
+                lvl = lvl .. "  " .. Paint(C_XP, L("tt_xp", ch.xp))
             end
-            AddLine(L("tt_level"), lvl)
+            pair(L("tt_level"), lvl)
         end
-        local rc = RaceClass(ch)
-        if rc then AddLine(L("tt_raceclass"), rc) end
-        if ch.guild then AddLine(L("tt_guild"), "<" .. ch.guild .. ">") end
-        if ch.ilvl then AddLine(L("tt_ilvl"), tostring(ch.ilvl)) end
-        if ch.profs then AddLine(L("tt_profs"), ch.profs) end
-        if ch.version then AddLine(L("tt_version"), ch.version) end
+        local race, class = ns.RaceName(ch.raceID), ns.ClassName(ch.class)
+        if race or class then
+            local bits = {}
+            if race then bits[#bits + 1] = race end
+            if class then bits[#bits + 1] = ns.ColorName(class, ch.class) end
+            pair(L("tt_raceclass"), table.concat(bits, " "))
+        end
+        if ch.guild then pair(L("tt_guild"), Paint(C_GUILD, "<" .. ch.guild .. ">")) end
+        if ch.ilvl then pair(L("tt_ilvl"), Paint(C_ILVL, tostring(ch.ilvl))) end
+        if ch.profs then pair(L("tt_profs"), Paint(C_PROFS, ch.profs)) end
+        if ch.version then pair(L("tt_version"), Paint(C_VERSION, ch.version)) end
         if ns.IsPresent(r.status) or r.status == "silent" then
             local where = Where(ch)
-            if where then AddLine(L("tt_where"), where) end
-            if ch.inst and INSTANCE[ch.inst] then AddLine(L("tt_inst"), L(INSTANCE[ch.inst])) end
+            if where then pair(L("tt_where"), Paint(C_ZONE, where)) end
+            if ch.inst and INSTANCE[ch.inst] then pair(L("tt_inst"), Paint(C_GROUP, L(INSTANCE[ch.inst]))) end
             local grp = GroupText(ch.group)
-            if grp then AddLine(L("tt_group"), grp) end
+            if grp then pair(L("tt_group"), Paint(C_GROUP, grp)) end
         end
     end
     if r.note and r.note ~= "" then
-        GameTooltip:AddLine(" ")
-        GameTooltip:AddLine("\"" .. r.note .. "\"", 0.84, 0.76, 0.48, true)
+        out[#out + 1] = { " " }
+        out[#out + 1] = { Paint("ffd6c27a", "\"" .. r.note .. "\"") }
     end
     local others = {}
     for ckey, info in pairs(r.person.chars) do
         if not ch or ckey ~= ch.key then others[#others + 1] = info end
     end
     if #others > 0 then
-        GameTooltip:AddLine(" ")
-        GameTooltip:AddLine(L("tip_chars"), 1, 0.82, 0)
+        out[#out + 1] = { " " }
+        out[#out + 1] = { Paint(C_GOLD, L("tip_chars")) }
         for _, info in ipairs(others) do
-            local label = ns.ColorName(ns.DisplayName(info.name), info.class)
-            GameTooltip:AddDoubleLine(label, info.level and L("lv", info.level) or "", 1, 1, 1, 0.7, 0.7, 0.7)
+            local bits = {}
+            if info.level then bits[#bits + 1] = Paint(C_GOLD, tostring(info.level)) end
+            local class = ns.ClassName(info.class)
+            if class then bits[#bits + 1] = ns.ColorName(class, info.class) end
+            pair(ns.ColorName(ns.DisplayName(info.name), info.class), table.concat(bits, "  "))
         end
     end
-    GameTooltip:AddLine(" ")
-    if ns.IsPresent(r.status) then GameTooltip:AddLine(L("tip_click"), 0.5, 0.8, 1) end
-    GameTooltip:AddLine(L("tip_right"), 0.5, 0.8, 1)
-    if r.person.muted then GameTooltip:AddLine(L("tip_muted"), 0.6, 0.6, 0.6) end
+    out[#out + 1] = { " " }
+    if ns.IsPresent(r.status) then out[#out + 1] = { Paint(C_HINT, L("tip_click")) } end
+    out[#out + 1] = { Paint(C_HINT, L("tip_right")) }
+    if r.person.muted then out[#out + 1] = { Paint(C_VERSION, L("tip_muted")) } end
+    return out
+end
+ns.RowTooltipLines = TooltipLines
+
+local function RowTooltip(row)
+    local r = row.data
+    if not r or not GameTooltip then return end
+    GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+    for _, line in ipairs(TooltipLines(r)) do
+        if line[2] then
+            GameTooltip:AddDoubleLine(line[1], line[2], 0.7, 0.7, 0.7, 1, 1, 1)
+        else
+            GameTooltip:AddLine(line[1], 1, 1, 1, true)
+        end
+    end
     GameTooltip:Show()
 end
 
@@ -226,20 +258,22 @@ local function MakeRow(i)
     local hl = row:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAllPoints()
     hl:SetColorTexture(1, 1, 1, 0.06)
+    -- left column: the status dot with the level under it, then a big class icon across the row
+    row.icon = row:CreateTexture(nil, "ARTWORK")
+    row.icon:SetSize(12, 12)
+    row.level = W.Text(row, 10)
+    row.level:SetPoint("TOP", row.icon, "BOTTOM", 0, -2)
+    row.level:SetJustifyH("CENTER")
+    row.class = row:CreateTexture(nil, "ARTWORK")
+    row.class:SetPoint("LEFT", row, "LEFT", 30, 0)
     -- line 1 lives in a strip across the top of the row, so all its parts share one vertical middle (anchors that
     -- disagree in height make the game stretch a text)
     local line1 = CreateFrame("Frame", nil, row)
     line1:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
     line1:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, 0)
-    line1:SetHeight(24)
-    row.icon = row:CreateTexture(nil, "ARTWORK")
-    row.icon:SetSize(12, 12)
-    row.icon:SetPoint("LEFT", line1, "LEFT", 9, 0)
-    row.class = row:CreateTexture(nil, "ARTWORK")
-    row.class:SetSize(16, 16)
-    row.class:SetPoint("LEFT", row.icon, "RIGHT", 4, 0)
+    row.line1 = line1
     row.name = W.Text(row, 13, "GameFontNormal")
-    row.name:SetPoint("LEFT", row.class, "RIGHT", 6, 0)
+    row.name:SetPoint("LEFT", line1, "LEFT", 68, 0)
     row.name:SetJustifyH("LEFT")
     row.char = W.Text(row, 12)
     row.char:SetPoint("LEFT", row.name, "RIGHT", 10, 0)
@@ -247,7 +281,7 @@ local function MakeRow(i)
     row.char:SetJustifyH("LEFT")
     row.char:SetWordWrap(false)
     row.detail = W.Text(row, 11, "GameFontDisableSmall")
-    row.detail:SetPoint("TOPLEFT", row, "TOPLEFT", 47, -24)
+    row.detail:SetPoint("TOPLEFT", row, "TOPLEFT", 68, -24)
     row.detail:SetPoint("TOPRIGHT", row, "TOPRIGHT", -8, -24)
     row.detail:SetJustifyH("LEFT")
     row.detail:SetWordWrap(false)
@@ -264,6 +298,19 @@ local function MakeRow(i)
     end)
     rows[i] = row
     return row
+end
+
+-- Geometry that depends on the row height (full rows have a detail line under line 1); done when it changes.
+local function LayoutRow(row, rowH)
+    if row.layoutH == rowH then return end
+    row.layoutH = rowH
+    local full = rowH == ROW_FULL
+    row:SetHeight(rowH)
+    row.line1:SetHeight(full and 24 or rowH)
+    row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", 10, full and -6 or -3)
+    local size = full and 32 or 24
+    row.class:SetSize(size, size)
+    row.detail:SetShown(full)
 end
 
 local function VisibleRows()
@@ -289,20 +336,24 @@ local function UpdateList()
         local row = rows[i] or MakeRow(i)
         local r = data[i + offset]
         row.data = r
-        row:SetHeight(rowH)
+        LayoutRow(row, rowH)
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", 0, -(i - 1) * rowH)
         row:SetPoint("TOPRIGHT", 0, -(i - 1) * rowH)
         ns.SetStatusIcon(row.icon, r.status)
         ns.SetClassIcon(row.class, r.char and r.char.class)
         local present = ns.IsPresent(r.status) or r.status == "silent"
+        local lvl = r.char and r.char.level
+        row.level:SetText(lvl and lvl > 0 and tostring(lvl) or "")
+        local cr, cg, cb = 0.55, 0.55, 0.55 -- name and level: gold in game, grey otherwise
+        if present then cr, cg, cb = 1, 0.82, 0 end
+        row.level:SetTextColor(cr, cg, cb)
         W.PaintBar(row, r.char and r.char.class, present)
         row.class:SetDesaturated(not present)
         row.name:SetText(r.name)
-        if present then row.name:SetTextColor(1, 0.82, 0) else row.name:SetTextColor(0.55, 0.55, 0.55) end
-        row.char:SetText(r.char and CharLine(r.char, not present) or "")
+        row.name:SetTextColor(cr, cg, cb)
+        row.char:SetText(r.char and CharLine(r, not present) or "")
         row.detail:SetText(DetailText(r))
-        row.detail:SetShown(ns.db.showDetails)
         row:Show()
     end
     for i = visible + 1, #rows do
@@ -507,7 +558,7 @@ local function CreateWindow()
     win.tabList = W.Tab(win, L("tab_list"), function() SelectTab("list") end)
     win.tabList:SetPoint("LEFT", logo, "RIGHT", 6, 0)
     win.tabSettings = W.Tab(win, L("tab_settings"), function() SelectTab("settings") end)
-    win.tabSettings:SetPoint("LEFT", win.tabList, "RIGHT", 2, 0)
+    win.tabSettings:SetPoint("LEFT", win.tabList, "RIGHT", 4, 0)
     win.count = W.Text(win, 12)
     win.count:SetPoint("LEFT", win.tabSettings, "RIGHT", 10, 0)
 

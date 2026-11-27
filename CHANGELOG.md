@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.1.4
+
+- List rows: a bigger class icon, the level always on the left under the status dot, and only the class next to the
+  character name (the race is in the tooltip). When the character has the person's name, the name is not repeated.
+- The tooltip is colored: status, level, XP, class, guild, item level, professions, zone, instance and group each
+  have their own color, so it reads at a glance.
+- The XP in the tooltip says what it is: how much of the current level is done ("41% XP"), not "to next".
+- The "List" and "Settings" tabs look like buttons: the selected one is tinted with the accent color, hovering lights
+  a tab up.
+- Notifications pop up higher on the screen (they can still be moved anywhere in Edit Mode / your UI's mover).
+
 ## 1.3.1.3
 
 - New icon: two friends joined by a locked infinity sign, on the minimap button, in the window, the pop-ups and
