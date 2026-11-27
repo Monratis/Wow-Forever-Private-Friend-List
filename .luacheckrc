@@ -1,5 +1,5 @@
--- Luacheck configuration for WoW Forever (Midnight engine, Lua 5.4)
-std = "lua54"
+-- Luacheck configuration for WoW Forever (Midnight engine, Lua 5.1 - what WoW runs)
+std = "lua51"
 max_line_length = false
 unused = false
 allow_defined_top = true

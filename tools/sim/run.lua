@@ -49,6 +49,11 @@ for _, file in ipairs(files) do
                 if ok and #c.errors > 0 then
                     ok, err = false, { assertion = "addon error on " .. c.name .. ": " .. c.errors[1] }
                 end
+                -- errors the addon caught itself (ns.Guard) count as failures too
+                local db = c.env.PrivateFriendsListDB
+                if ok and db and type(db.errors) == "table" and db.errors[1] and not c.expectErrors then
+                    ok, err = false, { assertion = "addon error (caught) on " .. c.name .. ": " .. db.errors[1] }
+                end
             end
             if ok then
                 passed = passed + 1

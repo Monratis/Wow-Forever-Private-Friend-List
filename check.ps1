@@ -49,12 +49,20 @@ foreach ($f in $own) {
 }
 
 Push-Location $root
+Write-Host "2b. Lua 5.1 (what WoW runs): no syntax or library that only newer Lua has" -ForegroundColor Cyan
+lua tools/lua51check.lua
+if ($LASTEXITCODE -ne 0) { $problems++ }
+
 Write-Host "3. Load test" -ForegroundColor Cyan
 lua tools/loadtest.lua
 if ($LASTEXITCODE -ne 0) { $problems++ }
 
 Write-Host "3b. Translations (same ids and format specifiers in every language)" -ForegroundColor Cyan
 lua tools/checklocales.lua
+if ($LASTEXITCODE -ne 0) { $problems++ }
+
+Write-Host "3c. Layout (every window in every language: cut texts, things outside, overlaps, anchors)" -ForegroundColor Cyan
+lua tools/layout.lua
 if ($LASTEXITCODE -ne 0) { $problems++ }
 
 Write-Host "4. Simulator scenarios" -ForegroundColor Cyan

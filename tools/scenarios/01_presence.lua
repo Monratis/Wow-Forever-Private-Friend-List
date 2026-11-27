@@ -31,8 +31,9 @@ return {
         t.eq(me.minimapButton.icon._desaturated, false, "icon in color when someone is online")
     end },
 
-    { "AFK, DND and back are passed on", function(w, t)
+    { "AFK, DND and back are passed on (when switched on)", function(w, t)
         local me = pair(w)
+        me.env.PrivateFriendsListDB.afkNotes = true
         local luk = w:login("luk", "Kaelen")
         w:advance(10)
         luk:setAFK(true)
@@ -110,7 +111,8 @@ return {
 
     { "note, level and zone changes", function(w, t)
         local me = pair(w)
-        me.env.PrivateFriendsListDB.zoneNotes = true
+        local db = me.env.PrivateFriendsListDB
+        db.zoneNotes, db.levelNotes, db.noteNotes = true, true, true
         local luk = w:login("luk", "Kaelen", { level = 42 })
         w:advance(10)
         luk:slash("/pfl note tylko na chwilę")
@@ -133,5 +135,28 @@ return {
         me.locked = false
         w:advance(70)
         t.eq(me:status("Kaelen"), "afk")
+    end },
+
+
+    { "by default only logging in, logging off and switching characters are announced", function(w, t)
+        local me = pair(w)
+        local luk = w:login("luk", "Kaelen", { level = 42 })
+        w:advance(10)
+        t.has(me:chatText(), "Kaelen jest online")
+        local before = #me.chat
+        luk:setAFK(true)
+        luk:levelUp()
+        luk:setZone("Booty Bay")
+        luk:slash("/pfl note brb")
+        w:advance(20)
+        t.eq(#me.chat, before, "AFK, level, zone and note stay quiet")
+        w:logout(luk)
+        w:advance(3)
+        w:login("luk", "Kaelalt")
+        w:advance(10)
+        t.has(me:chatText(), "nową postacią", "switching characters is announced")
+        w:logout(w.online["kaelalt-testrealm"])
+        w:advance(30)
+        t.has(me:chatText(), "wylogował", "logging off is announced")
     end },
 }

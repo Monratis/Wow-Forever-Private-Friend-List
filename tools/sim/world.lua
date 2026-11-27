@@ -6,6 +6,26 @@
 local World = {}
 World.__index = World
 
+-- Lua 5.1 (WoW) cannot use a zero byte inside a pattern. The string functions - called directly or as methods
+-- ("x"):match(...) through the shared string metatable - refuse such a pattern here too, so it fails in the tests
+-- the way it fails in the game.
+do
+    local checked = {}
+    for k, v in pairs(string) do checked[k] = v end
+    local plainFind = string.find
+    for _, name in ipairs({ "find", "match", "gmatch", "gsub" }) do
+        local orig = string[name]
+        checked[name] = function(s, pattern, ...)
+            if type(pattern) == "string" and plainFind(pattern, "\0", 1, true) then
+                error("malformed pattern (a zero byte in a pattern does not work in WoW's Lua 5.1)", 2)
+            end
+            return orig(s, pattern, ...)
+        end
+    end
+    getmetatable("").__index = checked
+    World.string51 = checked
+end
+
 local OFFLINE_FMT = "No player named '%s' is currently playing."
 local RESULT = { Success = 0, AddonMessageThrottle = 3, AddOnMessageLockdown = 11, TargetOffline = 12 }
 
@@ -105,7 +125,10 @@ local function tolerantFrames(client)
     end
     function Frame:SetShown(v) if v then self:Show() else self:Hide() end end
     function Frame:IsShown() return self._shown end
-    function Frame:SetText(t) self._text = t == nil and "" or tostring(t) end
+    function Frame:SetText(t)
+        self._text = t == nil and "" or tostring(t)
+        if self._fontString then self._fontString._text = self._text end
+    end
     function Frame:GetText() return self._text end
     function Frame:SetScript(n, fn) self._scripts[n] = fn end
     function Frame:HookScript(n, fn)
@@ -113,6 +136,18 @@ local function tolerantFrames(client)
         self._scripts[n] = old and function(...) old(...); fn(...) end or fn
     end
     function Frame:GetParent() return self._parent end
+    function Frame:HasFocus() return self._focus == true end
+    function Frame:SetFocus()
+        self._focus = true
+        local h = self._scripts.OnEditFocusGained
+        if h then h(self) end
+    end
+    function Frame:ClearFocus()
+        local was = self._focus
+        self._focus = false
+        local h = self._scripts.OnEditFocusLost
+        if was and h then h(self) end
+    end
     function Frame:IsVisible()
         local x = self
         while x do
@@ -125,7 +160,38 @@ local function tolerantFrames(client)
     function Frame:RegisterEvent(ev) self._events[ev] = true end
     function Frame:UnregisterEvent(ev) self._events[ev] = nil end
     function Frame:CreateTexture() return make("Texture", nil, self) end
-    function Frame:CreateFontString() return make("FontString", nil, self) end
+    function Frame:CreateFontString(_, _, template)
+        local f = make("FontString", nil, self)
+        f._template = template
+        return f
+    end
+
+    -- ----- geometry: anchors and sizes are stored the way the game takes them (tools/sim/layout.lua reads them) ----
+    function Frame:SetPoint(point, rel, relPoint, x, y)
+        if type(rel) == "number" then rel, relPoint, x, y = nil, nil, rel, relPoint end
+        if type(rel) == "string" then rel = client.env[rel] end
+        self._pts = self._pts or {}
+        self._pts[point] = { rel = rel or self._parent, relPoint = relPoint or point, x = x or 0, y = y or 0 }
+        self._ptOrder = self._ptOrder or {}
+        self._ptOrder[#self._ptOrder + 1] = point
+    end
+    function Frame:ClearAllPoints() self._pts, self._ptOrder = nil, nil end
+    function Frame:SetAllPoints(rel)
+        rel = rel or self._parent
+        self:SetPoint("TOPLEFT", rel, "TOPLEFT", 0, 0)
+        self:SetPoint("BOTTOMRIGHT", rel, "BOTTOMRIGHT", 0, 0)
+    end
+    function Frame:GetPoint(i)
+        local name = self._ptOrder and self._ptOrder[i or 1]
+        local p = name and self._pts[name]
+        if not p then return "CENTER", nil, "CENTER", 0, 0 end
+        return name, p.rel, p.relPoint, p.x, p.y
+    end
+    function Frame:SetFont(_, size) self._fontSize = size end
+    function Frame:SetFontObject(obj) self._template = obj end
+    function Frame:SetWordWrap(v) self._wrap = v end
+    function Frame:SetFontString(fs) self._fontString = fs end
+    function Frame:SetNormalTexture(t) self._texture = t end
     function Frame:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
     function Frame:SetAlpha(a) self._alpha = a end
     function Frame:GetAlpha() return self._alpha end
@@ -136,8 +202,29 @@ local function tolerantFrames(client)
     function Frame:SetHeight(h) self._h = h end
     function Frame:SetSize(w, h) self._w, self._h = w, h end
     function Frame:GetWidth() return self._w or 0 end
+    local function Rect(f)
+        local Layout = require("layout")
+        return Layout.new(client).rect(f)
+    end
+    function Frame:GetRight() local r = Rect(self); return self._right or (r and r.r) end
+    function Frame:GetLeft() local r = Rect(self); return r and r.l end
+    function Frame:GetTop() local r = Rect(self); return r and r.t end
+    function Frame:GetBottom() local r = Rect(self); return r and r.b end
+    function Frame:GetChildren()
+        local out = {}
+        for _, f in ipairs(client.frames) do
+            if f._parent == self and f._kind ~= "Texture" and f._kind ~= "FontString" then out[#out + 1] = f end
+        end
+        return table.unpack(out)
+    end
+    function Frame:GetEffectiveScale() return 1 end
     function Frame:GetHeight() return self._h or 0 end
     function Frame:GetStringWidth() return #self._text * 6 end
+    function Frame:GetStringHeight()
+        local Layout = require("layout")
+        local r = Layout.new(client).rect(self)
+        return r and (r.t - r.b) or 14
+    end
     function Frame:SetChecked(v) self._checked = v end
     function Frame:GetChecked() return self._checked end
     function Frame:SetValue(v) self._value = v end
@@ -159,8 +246,16 @@ function World:login(accountName, charName, opts)
         level = opts.level or 60, version = opts.version, zone = opts.zone or "Orgrimmar", afk = false, dnd = false, locked = false,
         frames = {}, errors = {}, chat = {}, sent = {}, filters = {}, account = account, world = self }
     setmetatable(client, World.clientMeta)
-    client.full = charName .. "-" .. client.realm
-    client.key = lower(client.full)
+    -- WoW Forever (world.regional): a character is "First-Surname", unique, no realm; the server finds it only by
+    -- that full name. Elsewhere: "Name-Realm".
+    client.surname = opts.surname
+    if self.regional then
+        client.full = opts.surname and (charName .. "-" .. opts.surname) or charName
+        client.key = lower(client.full)
+    else
+        client.full = charName .. "-" .. client.realm
+        client.key = lower(client.full)
+    end
     local env = {}
     client.env = env
     tolerantFrames(client)
@@ -169,6 +264,10 @@ function World:login(accountName, charName, opts)
         env[k] = _G[k]
     end
     env._G = env
+    -- WoW's Lua 5.1, where it differs from the Lua 5.4 running the simulator:
+    env.xpcall = function(f, handler) return xpcall(f, handler) end -- no arguments for f
+    env.unpack = table.unpack
+    env.string = World.string51
     env.wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
     setmetatable(env, { __index = function() return nil end })
 
@@ -181,7 +280,8 @@ function World:login(accountName, charName, opts)
             return { Cancel = function() t.cancelled = true end }
         end,
     }
-    env.issecretvalue = function() return false end
+    env.issecretvalue = function(v) return v == "<secret>" end -- the simulator's stand-in for a secret value
+    env.GetRealmID = function() return 7 end
     env.UIParent = client.makeFrame("Frame", "UIParent")
     env.CreateFrame = function(kind, name, parent) return client.makeFrame(kind, name, parent) end
     env.GameTooltip = client.makeFrame("GameTooltip", "GameTooltip")
@@ -206,16 +306,44 @@ function World:login(accountName, charName, opts)
     env.BNGetNumFriends = function() return #bnetList() end
     env.BNET_CLIENT_WOW = "WoW"
     env.C_BattleNet = {
-        GetFriendAccountInfo = function(i) local a = bnetList()[i]; return a and { accountName = a.name } end,
-        GetFriendNumGameAccounts = function() return 1 end,
-        GetFriendGameAccountInfo = function(i)
+        GetFriendAccountInfo = function(i)
             local a = bnetList()[i]
+            if not a then return nil end
+            local info = { accountName = a.name }
+            if a.noGameAccounts then info.gameAccountInfo = env.C_BattleNet.GameInfo(a) end
+            return info
+        end,
+        GetFriendNumGameAccounts = function(i)
+            local a = bnetList()[i]
+            return (a and a.noGameAccounts) and 0 or 1
+        end,
+        GetFriendGameAccountInfo = function(i) return env.C_BattleNet.GameInfo(bnetList()[i]) end,
+        -- one friend's game account the way the client reports it (WoW Forever: an internal realm name)
+        GameInfo = function(a)
             local c = a and world:onlineChar(a)
             if not c or a.appearOffline then return { isOnline = false, clientProgram = "BSAp" } end
-            return { isOnline = true, clientProgram = "WoW", characterName = c.name, realmName = c.realm }
+            local surname = a.surname or c.surname
+            local shown = surname and (c.name .. " " .. surname) or c.name -- Forever: shown with a space
+            return { isOnline = true, clientProgram = "WoW", characterName = a.secretName and "<secret>" or shown,
+                realmName = a.internalRealm or c.realm, realmID = 7, wowProjectID = a.project or 99 }
         end,
     }
-    env.C_FriendList = { GetNumFriends = function() return 0 end }
+    -- the character friend list: opts.charFriends = { { name =, connected = }, ... }
+    local charFriends = opts.charFriends or {}
+    env.C_FriendList = {
+        GetNumFriends = function() return #charFriends end,
+        GetFriendInfoByIndex = function(i) return charFriends[i] end,
+    }
+    -- the guild: opts.guild = { { name =, online =, class = }, ... }
+    local guild = opts.guild
+    env.IsInGuild = function() return guild ~= nil end
+    env.GetNumGuildMembers = function() return guild and #guild or 0 end
+    env.GetGuildRosterInfo = function(i)
+        local m = guild and guild[i]
+        if not m then return nil end
+        return m.name, "Member", 1, 60, m.class, "Orgrimmar", "", "", m.online, 0, m.class
+    end
+    env.WOW_PROJECT_ID = 99
     client.popups = {}
     env.StaticPopupDialogs = {}
     env.StaticPopup_Show = function(which, text)
@@ -230,7 +358,14 @@ function World:login(accountName, charName, opts)
         table.insert(client.filters[ev], fn)
     end
 
-    env.UnitName = function(u) if u == "player" then return client.name end end
+    env.UnitName = function(u) if u == "player" then return client.name end end -- Forever too: the first name only
+    if self.regional then
+        env.RegionalUniqueNamesEnabled = function() return true end
+        env.UnitNameUnmodified = function(u) if u == "player" then return client.name, client.surname end end
+        env.GetNormalizedRealmName = function() return nil end
+        env.GetRealmName = function() return "" end
+        env.WOW_PROJECT_CAMELOT, env.WOW_PROJECT_ID = 18, 18
+    end
     env.UnitClass = function(u) if u == "player" then return client.class, client.class end end
     env.UnitLevel = function(u) if u == "player" then return client.level end end
     env.UnitIsAFK = function(u) return u == "player" and client.afk end
@@ -328,6 +463,13 @@ function Client.slash(client, text)
     end
     error("unknown slash command " .. text)
 end
+-- The player types into an edit box (the game calls OnTextChanged with userInput = true).
+function Client.type(client, box, text)
+    if not box:HasFocus() then box:SetFocus() end
+    box:SetText(text)
+    local h = box:GetScript("OnTextChanged")
+    if h then h(box, true) end
+end
 function Client.chatText(client) return table.concat(client.chat, "\n") end
 -- All text of the addon's frames that are visible on screen right now (a frame and all its parents shown).
 function Client.screen(client)
@@ -404,7 +546,12 @@ function World:sendAddon(from, prefix, text, channel, target)
     assert(channel == "WHISPER", "only whispers expected, got " .. tostring(channel))
     assert(#text <= 255, "addon message longer than 255 bytes")
     from.sent[#from.sent + 1] = { prefix = prefix, text = text, target = target, t = self.now }
-    local key = lower(target:find("-", 1, true) and target or (target .. "-" .. from.realm))
+    local key
+    if self.regional then
+        key = lower(target) -- only the exact "First-Surname" reaches anyone
+    else
+        key = lower(target:find("-", 1, true) and target or (target .. "-" .. from.realm))
+    end
     local to = self.online[key]
     if to then
         self:schedule(0.2, function()

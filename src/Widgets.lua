@@ -280,7 +280,33 @@ local function Tab(parent, text, onClick)
     return t
 end
 
+-- Every person gets a bar of their own: a dark background with a thin strip in their class color on the left.
+local function Bar(row)
+    row.bar = row:CreateTexture(nil, "BACKGROUND")
+    row.bar:SetPoint("TOPLEFT", 0, -1)
+    row.bar:SetPoint("BOTTOMRIGHT", 0, 1)
+    row.strip = row:CreateTexture(nil, "BORDER")
+    row.strip:SetPoint("TOPLEFT", 0, -1)
+    row.strip:SetPoint("BOTTOMLEFT", 0, 1)
+    row.strip:SetWidth(3)
+end
+
+-- class = token ("ROGUE") or nil; present = in game (offline bars are dimmer).
+local function PaintBar(row, class, present)
+    local colors = CUSTOM_CLASS_COLORS or RAID_CLASS_COLORS
+    local c = class and colors and colors[class]
+    local r, g, b = 0.5, 0.5, 0.5
+    if c then r, g, b = c.r, c.g, c.b end
+    if present then
+        row.bar:SetColorTexture(r * 0.18 + 0.05, g * 0.18 + 0.05, b * 0.18 + 0.05, 0.85)
+        row.strip:SetColorTexture(r, g, b, 1)
+    else
+        row.bar:SetColorTexture(0.07, 0.07, 0.08, 0.7)
+        row.strip:SetColorTexture(r, g, b, 0.35)
+    end
+end
+
 ns.W = {
     Text = Text, Button = Button, Checkbox = Checkbox, Slider = Slider, EditBox = EditBox, Cycle = Cycle,
-    Header = Header, Tab = Tab, Tooltip = Tooltip, OnAccent = OnAccent,
+    Header = Header, Tab = Tab, Tooltip = Tooltip, OnAccent = OnAccent, Bar = Bar, PaintBar = PaintBar,
 }

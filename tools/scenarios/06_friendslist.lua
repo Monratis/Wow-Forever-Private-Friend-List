@@ -7,14 +7,24 @@ local function blizzardFriends(env, client)
     env.FriendsFrame._shown = false
 end
 
+-- Showing / hiding the Blizzard window: the game fires OnShow / OnHide on every shown child, ours included.
+local function children(c, parent, script)
+    for _, f in ipairs(c.frames) do
+        if f._parent == parent and f._shown then
+            local h = f._scripts[script]
+            if h then h(f) end
+        end
+    end
+end
+
 local function openO(c)
     c.env.FriendsFrame:Show()
-    c.env.FriendsListFrame:GetScript("OnShow")(c.env.FriendsListFrame)
+    children(c, c.env.FriendsListFrame, "OnShow")
 end
 
 local function closeO(c)
     c.env.FriendsFrame:Hide()
-    c.env.FriendsListFrame:GetScript("OnHide")(c.env.FriendsListFrame)
+    children(c, c.env.FriendsListFrame, "OnHide")
 end
 
 return {
@@ -55,9 +65,29 @@ return {
     { "the friend list loading later (load-on-demand) is still hooked", function(w, t)
         local me = w:login("me", "Monra")
         blizzardFriends(me.env, me)
-        me:fire("ADDON_LOADED", "Blizzard_SocialUI")
+        me:fire("ADDON_LOADED", "Blizzard_FriendsFrame")
         openO(me)
         t.ok(me.env.PrivateFriendsListFrame:IsShown())
+    end },
+
+    { "the Social UI (SocialUIFrame.FriendsList, WoW Forever) opens and closes ours too", function(w, t)
+        local me = w:login("me", "Monra")
+        local env = me.env
+        env.SocialUIFrame = me.makeFrame("Frame", "SocialUIFrame", env.UIParent)
+        env.SocialUIFrame._shown, env.SocialUIFrame._h = false, 500
+        env.SocialUIFrame.FriendsList = me.makeFrame("Frame", nil, env.SocialUIFrame)
+        me:fire("ADDON_LOADED", "Blizzard_SocialUI")
+        local win = env.PrivateFriendsListFrame
+        env.SocialUIFrame:Show()
+        children(me, env.SocialUIFrame.FriendsList, "OnShow")
+        t.ok(win:IsShown(), "opened with the Social UI")
+        t.ok(win.docked, "glued to it")
+        t.eq(win:GetHeight(), 500)
+        env.SocialUIFrame:Hide()
+        children(me, env.SocialUIFrame.FriendsList, "OnHide")
+        t.ok(not win:IsShown(), "closed with it")
+        me:slash("/pfl test")
+        t.has(me:chatText(), "Social UI")
     end },
 
     { "a key binding of its own", function(w, t)
@@ -79,5 +109,52 @@ return {
         w:account("pl").db = { lang = "plPL", langPicked = true }
         local pl = w:login("pl", "Polak", { fresh = true })
         t.eq(pl.ns.L("tab_list"), "Lista")
+    end },
+
+    { "glued: as tall as the Blizzard window, on its left when the right side has no room", function(w, t)
+        local me = w:login("me", "Monra", { setup = function(env, client)
+            blizzardFriends(env, client)
+            env.FriendsFrame._h, env.FriendsFrame._right = 430, 700
+            env.UIParent._right = 1920
+        end })
+        for i = 1, 30 do me.env.PrivateFriendsListDB.people["p" .. i] = { nick = "P" .. i, chars = {} } end
+        local win = me.env.PrivateFriendsListFrame
+        openO(me)
+        t.eq(win.dockSide, "right")
+        t.eq(win:GetHeight(), 430, "same height as the Blizzard window, the list scrolls")
+        closeO(me)
+        me.env.FriendsFrame._right = 1800
+        openO(me)
+        t.eq(win.dockSide, "left", "no room on the right")
+        closeO(me)
+        t.ok(win:GetHeight() ~= 430 or not win.docked, "own size again")
+    end },
+
+    { "glued window cannot be dragged away", function(w, t)
+        local me = w:login("me", "Monra", { setup = blizzardFriends })
+        local win = me.env.PrivateFriendsListFrame
+        openO(me)
+        win:GetScript("OnDragStart")(win)
+        t.ok(not win._moving, "not moving")
+    end },
+
+    { "glued window stands clear of Blizzard's buttons sticking out of its window", function(w, t)
+        local me = w:login("me", "Monra", { setup = function(env, client)
+            blizzardFriends(env, client)
+            env.FriendsFrame:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 20, -100)
+            env.FriendsFrame:SetSize(380, 600)
+            env.FriendsFrame._right = nil
+            -- a column of side tabs outside the right edge (like the Social UI)
+            local tabs = client.makeFrame("Frame", nil, env.FriendsFrame)
+            tabs:SetPoint("TOPLEFT", env.FriendsFrame, "TOPRIGHT", 0, -40)
+            tabs:SetSize(46, 200)
+        end })
+        local win = me.env.PrivateFriendsListFrame
+        openO(me)
+        local Layout = require("layout")
+        local L = Layout.new(me)
+        local r = L.rect(win)
+        t.ok(r.l >= 20 + 380 + 46, "starts right of the side tabs, got " .. tostring(r.l))
+        t.ok(r.l <= 20 + 380 + 46 + 6, "and stays glued, got " .. tostring(r.l))
     end },
 }
