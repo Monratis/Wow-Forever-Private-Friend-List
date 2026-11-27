@@ -1,5 +1,47 @@
 # Changelog
 
+## 1.3.1.1
+
+- Every person has a bar of their own, in the list and in "Friends...": a dark background with a strip in their
+  class color. "Friends..." shows status, class icon, the name in class color, level, Battle.net name and zone.
+- By default only logging in, logging off and switching characters are announced (AFK, level, zone and note notices
+  can be switched on in Settings).
+- The name box says it: any character can be added by name, also offline (a friend who appears offline gets the
+  invitation once they log in).
+
+- Name suggestions in the add box: typing shows matching characters, an empty box shows everyone the addon knows -
+  Battle.net friends playing this game, the character friend list (offline ones too), the guild, the group and people
+  you whispered recently. Arrows + Enter, Tab or a click picks one.
+- A Battle.net name ("Kasia") finds that friend's character; a typed name is never replaced by a guess.
+- The Blizzard friends picker also lists offline character friends and leaves out friends playing another WoW game.
+- An invitation to someone who was offline goes out again (at most every 30 minutes) until they answer.
+- Fixed: the O key did nothing on WoW Forever - it opens the new Social UI friends window, which is now watched too
+  (as well as the classic one). `/pfl test` shows which friend list is watched.
+- WoW Forever names done right (regional unique names): a character is its first name plus surname, joined with the
+  game's separator ("Braxigar-Stonehoof"), with no realm. Whispers and addon messages use that full name, the window
+  shows "Braxigar Stonehoof", your own name comes from UnitNameUnmodified. Before, names were squeezed together and
+  whispers never arrived.
+- Battle.net on WoW Forever: a secret number of game accounts or a secret info table no longer empties the list;
+  Forever friends (project 18) are listed with their full name.
+- WoW Forever: Esc closes the window with a handler of its own instead of UISpecialFrames, and the key binding labels
+  are written only after the world has loaded. Both could taint Forever's protected Group Finder.
+- Errors of the addon are kept in its saved variables and shown once in chat; client facts are saved at login.
+- Fixed: the addon did nothing at all after the previous update - WoW runs Lua 5.1, whose xpcall passes no arguments.
+- Fixed: lower-casing names failed in WoW since 1.0 (a pattern with a zero byte, which Lua 5.1 cannot read), so
+  adding people and recognising friends could not work in the game. The test tools now behave like Lua 5.1 there
+  and check for syntax only newer Lua knows.
+- Fixed: Battle.net friends on WoW Forever (project 18) were taken for another game, because the client itself runs on
+  the retail engine; retail players still stay out.
+- Glued window stands clear of Blizzard's buttons that stick out of its window (the Social UI side tabs).
+- Fixed: "Friends..." showed nobody on WoW Forever. Battle.net reports realms there by an internal name, and a single
+  unreadable entry stopped the whole list; every friend is now read on its own and characters on your realm are
+  found by realm id. `/pfl test` shows what the Battle.net scan found.
+- Layout: no more anchors that disagree (texts and boxes could be stretched in game), pop-ups as wide as their text,
+  the "Friends..." list below its description, the right-click menu beside the window, menus kept on screen,
+  shorter option labels where they did not fit.
+- Glued to Blizzard's friend list: same height and top edge (the list scrolls inside), flips to the left side when
+  there is no room on the right, and cannot be dragged away while glued.
+
 ## 1.3.0
 
 - Opens together with Blizzard's friend list (the O key, the micro menu or a friends skin like EllesmereUI's) and

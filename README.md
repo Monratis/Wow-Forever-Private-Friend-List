@@ -72,7 +72,10 @@ change the Battle.net status. Offline is detected from the send result / the ser
 
 - **Friends...** in the window lists your Blizzard friends who are in WoW now and ticks those who have the addon.
   Click one to add them; they get an invitation pop-up.
-- Or type a character name and click **Add** (`/pfl add Name`).
+- Or click the name box at the bottom: it lists your Battle.net friends in this game, your character friend list,
+  your guild, your group and people you whispered recently. Typing narrows it down; arrows + Enter, Tab or a click
+  picks someone. A Battle.net name (e.g. `Kasia`) finds that friend's character. `/pfl add Name` works too.
+- Someone who is offline gets the invitation when they log in (it is sent again until they answer).
 - A friend who appears offline on Battle.net adds *you* (they can see you): you get the invitation and click Add.
 
 ## Privacy

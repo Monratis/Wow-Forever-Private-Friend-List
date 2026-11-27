@@ -43,11 +43,17 @@ jobs:
       - name: Luacheck
         run: luacheck src
 
+      - name: Lua 5.1 compatibility (WoW runs Lua 5.1)
+        run: lua tools/lua51check.lua
+
       - name: Load test (all files in .toc order against a stub of the game)
         run: lua tools/loadtest.lua
 
       - name: Translations (same ids and format specifiers in every language)
         run: lua tools/checklocales.lua
+
+      - name: Layout (every window in every language)
+        run: lua tools/layout.lua
 
       - name: Simulator scenarios (several players, fake WoW client)
         run: lua tools/sim/run.lua

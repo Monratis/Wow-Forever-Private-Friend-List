@@ -122,7 +122,12 @@ return {
         registered.frame:GetScript("OnShow")(registered.frame)
         local box
         for _, f in ipairs(me.frames) do
-            if f._kind == "CheckButton" and f.text and f.text._text == "Na ekranie" then box = f end
+            local inPage, x = false, f
+            while x do
+                if x == registered.frame then inPage = true end
+                x = x._parent
+            end
+            if inPage and f._kind == "CheckButton" and f.text and f.text._text == "Na ekranie" then box = f end
         end
         t.eq(box:GetChecked(), false, "shows the saved value")
     end },

@@ -145,6 +145,7 @@ local function CreateMenu()
     menu = CreateFrame("Frame", nil, win, "BackdropTemplate")
     menu:SetSize(220, 150)
     menu:SetFrameStrata("DIALOG")
+    menu:SetClampedToScreen(true)
     menu:EnableMouse(true)
     Theme.Panel(menu)
     menu.title = W.Header(menu, "")
@@ -180,7 +181,7 @@ local function CreateMenu()
         local p = ns.db.people[menu.pkey]
         local status, ckey = ns.PersonState(menu.pkey)
         if p and ckey and ns.IsPresent(status) and ChatFrame_SendTell then
-            ChatFrame_SendTell(p.chars[ckey].name)
+            ChatFrame_SendTell(ns.WhisperTarget(p.chars[ckey].name))
         end
         menu:Hide()
     end)
@@ -213,7 +214,7 @@ local function OpenMenu(row)
     menu.notify.Refresh()
     menu.whisper:SetEnabled(ns.IsPresent(r.status))
     menu:ClearAllPoints()
-    menu:SetPoint("TOPLEFT", row, "TOPRIGHT", -40, 0)
+    menu:SetPoint("TOPLEFT", win, "TOPRIGHT", 4, select(5, row:GetPoint(1)) - 38) -- beside the window, level with the row
     menu:Show()
 end
 
@@ -221,12 +222,19 @@ end
 local function MakeRow(i)
     local row = CreateFrame("Button", nil, win.list)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    W.Bar(row)
     local hl = row:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAllPoints()
     hl:SetColorTexture(1, 1, 1, 0.06)
+    -- line 1 lives in a strip across the top of the row, so all its parts share one vertical middle (anchors that
+    -- disagree in height make the game stretch a text)
+    local line1 = CreateFrame("Frame", nil, row)
+    line1:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+    line1:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, 0)
+    line1:SetHeight(24)
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(12, 12)
-    row.icon:SetPoint("TOPLEFT", 6, -6)
+    row.icon:SetPoint("LEFT", line1, "LEFT", 9, 0)
     row.class = row:CreateTexture(nil, "ARTWORK")
     row.class:SetSize(16, 16)
     row.class:SetPoint("LEFT", row.icon, "RIGHT", 4, 0)
@@ -235,12 +243,12 @@ local function MakeRow(i)
     row.name:SetJustifyH("LEFT")
     row.char = W.Text(row, 12)
     row.char:SetPoint("LEFT", row.name, "RIGHT", 10, 0)
-    row.char:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+    row.char:SetPoint("RIGHT", line1, "RIGHT", -8, 0)
     row.char:SetJustifyH("LEFT")
     row.char:SetWordWrap(false)
     row.detail = W.Text(row, 11, "GameFontDisableSmall")
-    row.detail:SetPoint("TOPLEFT", 44, -23)
-    row.detail:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+    row.detail:SetPoint("TOPLEFT", row, "TOPLEFT", 47, -24)
+    row.detail:SetPoint("TOPRIGHT", row, "TOPRIGHT", -8, -24)
     row.detail:SetJustifyH("LEFT")
     row.detail:SetWordWrap(false)
     row:SetScript("OnEnter", RowTooltip)
@@ -251,7 +259,7 @@ local function MakeRow(i)
         if button == "RightButton" then
             OpenMenu(self)
         elseif r.charKey and ns.IsPresent(r.status) and ChatFrame_SendTell then
-            ChatFrame_SendTell(r.person.chars[r.charKey].name)
+            ChatFrame_SendTell(ns.WhisperTarget(r.person.chars[r.charKey].name))
         end
     end)
     rows[i] = row
@@ -271,7 +279,11 @@ end
 local function UpdateList()
     local data = VisibleRows()
     local rowH = ns.db.showDetails and ROW_FULL or ROW_SHORT
-    local visible = math.min(#data, MAX_ROWS)
+    local maxRows = MAX_ROWS
+    if win.docked and win.dockHeight then
+        maxRows = math.max(2, math.floor((win.dockHeight - 122) / rowH)) -- glued: as tall as the Blizzard window
+    end
+    local visible = math.min(#data, maxRows)
     offset = math.max(0, math.min(offset, #data - visible))
     for i = 1, visible do
         local row = rows[i] or MakeRow(i)
@@ -284,6 +296,7 @@ local function UpdateList()
         ns.SetStatusIcon(row.icon, r.status)
         ns.SetClassIcon(row.class, r.char and r.char.class)
         local present = ns.IsPresent(r.status) or r.status == "silent"
+        W.PaintBar(row, r.char and r.char.class, present)
         row.class:SetDesaturated(not present)
         row.name:SetText(r.name)
         if present then row.name:SetTextColor(1, 0.82, 0) else row.name:SetTextColor(0.55, 0.55, 0.55) end
@@ -308,9 +321,10 @@ local function UpdateUI()
     local n, total = ns.CountOnline()
     win.count:SetText(n .. "/" .. total .. (ns.demoRows and ("  |cffff9933" .. L("demo_tag") .. "|r") or ""))
     if win.tab == "settings" then
-        win:SetHeight(win.settings:GetHeight() + 50)
+        win:SetHeight(math.max(win.settings:GetHeight() + 50, win.docked and win.dockHeight or 0))
     else
-        win:SetHeight(UpdateList() + 122)
+        local listH = UpdateList()
+        win:SetHeight(win.docked and win.dockHeight or (listH + 122))
     end
 end
 
@@ -359,33 +373,34 @@ local function CreateListPage()
     win.list:SetScript("OnMouseWheel", function(_, delta) ns.WindowWheel(delta) end)
     win.empty = W.Text(win.list, 12, "GameFontDisable")
     win.empty:SetPoint("TOPLEFT", 8, -8)
-    win.empty:SetPoint("RIGHT", -8, 0)
+    win.empty:SetPoint("TOPRIGHT", -8, -8)
     win.empty:SetJustifyH("LEFT")
     win.empty:SetText(L("nobody"))
 
     -- bottom: add a character / pick from the Blizzard friends
     local pick = W.Button(page, L("from_friends"), 98)
-    pick:SetPoint("BOTTOMRIGHT", -16, 42)
+    pick:SetPoint("RIGHT", page, "BOTTOMRIGHT", -16, 53)
     pick:SetScript("OnClick", function() ns.TogglePicker(win) end)
     local add = W.Button(page, L("add"), 86)
     add:SetPoint("RIGHT", pick, "LEFT", -4, 0)
     add:SetScript("OnClick", AddFromBox)
     win.addBox = W.EditBox(page, 200, 48)
-    win.addBox:SetPoint("BOTTOMLEFT", 16, 42)
+    win.addBox:SetPoint("LEFT", page, "BOTTOMLEFT", 18, 53)
     win.addBox:SetPoint("RIGHT", add, "LEFT", -8, 0)
     win.addBox:SetScript("OnEnterPressed", AddFromBox)
     win.addHint = W.Text(win.addBox, 11, "GameFontDisableSmall")
     win.addHint:SetPoint("LEFT", 6, 0)
     win.addHint:SetText(L("add_hint"))
     win.addBox:SetScript("OnTextChanged", function(self) win.addHint:SetShown(self:GetText() == "") end)
+    ns.AttachSuggestions(win.addBox, function(name) ns.AddAndInvite(name) end)
 
     -- bottom: my note, shown to everyone on my list
     local noteLabel = W.Text(page, 12, "GameFontNormalSmall")
-    noteLabel:SetPoint("BOTTOMLEFT", 14, 16)
+    noteLabel:SetPoint("LEFT", page, "BOTTOMLEFT", 14, 24)
     noteLabel:SetText(L("my_note"))
     win.noteBox = W.EditBox(page, 100, 80)
     win.noteBox:SetPoint("LEFT", noteLabel, "RIGHT", 10, 0)
-    win.noteBox:SetPoint("RIGHT", page, "RIGHT", -14, 0)
+    win.noteBox:SetPoint("RIGHT", page, "BOTTOMRIGHT", -14, 24)
     win.noteBox:SetScript("OnEnterPressed", function(self)
         ns.SetMyNote(self:GetText())
         self:ClearFocus()
@@ -395,6 +410,33 @@ local function CreateListPage()
         self:ClearFocus()
     end)
 end
+
+-- Esc closes the window. Elsewhere through UISpecialFrames; on WoW Forever with a handler of its own, because
+-- Forever's protected Group Finder starts from the same UISpecialFrames close stack, and an addon frame there taints
+-- it (C_LFGList.Search stops working) - the way Better Friend List does it. Keyboard propagation cannot change in
+-- combat: then the window just closes and the key goes on as well.
+local function CloseOnEscape(frame)
+    if not ns.IsForever() then
+        if UISpecialFrames then table.insert(UISpecialFrames, frame:GetName()) end
+        return
+    end
+    if not (frame.EnableKeyboard and frame.SetPropagateKeyboardInput) then return end
+    local function propagate(on)
+        if InCombatLockdown and InCombatLockdown() then return false end
+        frame:SetPropagateKeyboardInput(on)
+        return true
+    end
+    frame:EnableKeyboard(true)
+    propagate(true)
+    frame:HookScript("OnShow", function() propagate(true) end)
+    frame:SetScript("OnKeyDown", function(self, key)
+        if key ~= "ESCAPE" then return end
+        local swallowed = propagate(false)
+        self:Hide()
+        if swallowed then ns.After(0, function() propagate(true) end) end
+    end)
+end
+ns.CloseOnEscape = CloseOnEscape
 
 local function SetWindowScale(scale)
     scale = math.max(MIN_SCALE, math.min(MAX_SCALE, math.floor(scale * 20 + 0.5) / 20))
@@ -456,9 +498,7 @@ local function CreateWindow()
     Theme.Panel(win)
     win:SetScale(ns.db.scale or 1)
     PlaceWindow()
-    if UISpecialFrames then
-        table.insert(UISpecialFrames, "PrivateFriendsListFrame") -- Esc closes it
-    end
+    ns.CloseOnEscape(win)
 
     local logo = win:CreateTexture(nil, "ARTWORK")
     logo:SetSize(20, 20)
@@ -479,7 +519,7 @@ local function CreateWindow()
     BuildGrip()
     win.settings = ns.BuildSettings(win)
     win.settings:SetPoint("TOPLEFT", 0, -38)
-    win.settings:SetPoint("RIGHT", 0, 0)
+    win.settings:SetPoint("TOPRIGHT", 0, -38)
 
     win:SetScript("OnShow", function(self)
         self.noteBox:SetText(ns.db.me.note or "")

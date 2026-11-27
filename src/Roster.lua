@@ -194,8 +194,9 @@ end
 -- Adds a character typed by the player. Returns the person key, or nil plus the reason text.
 local function AddByName(input)
     input = type(input) == "string" and input:gsub("^%s+", ""):gsub("%s+$", "") or ""
-    local short = input:match("^([^%-]+)")
-    if not short or short:find("[%d%p%s]") then
+    -- letters and apostrophes; WoW Forever: first name and surname (space or separator between them)
+    local check = ns.Regional() and input or (input:match("^([^%-]+)") or "")
+    if check == "" or check:find("[%d%c]") or check:gsub("['%s%-]", ""):find("%p") then
         return nil, L("bad_name")
     end
     local full = FullName(Capitalize(input))
@@ -278,7 +279,7 @@ local function OnState(senderFull, s)
         p.nick = s.nick
     end
     local info = p.chars[ckey]
-    info.name = senderFull -- the game's spelling of the name (case, accents)
+    info.name = ns.BetterName(info.name, senderFull) -- the game's spelling, keeping a known surname
     info.class = s.class or info.class
     info.level = s.level or info.level
 
@@ -296,6 +297,7 @@ local function OnState(senderFull, s)
         end
     end
     p.lastSeen, p.lastChar, p.lastZone = time(), ckey, s.zone
+    p.invitePending, p.inviteSentAt = nil, nil -- they answered: they have us on their list
     if newChar then
         Notify(p, "switchNotes", L("n_newchar", PersonName(p), CharLabel(p, ckey)), "online", true)
     end

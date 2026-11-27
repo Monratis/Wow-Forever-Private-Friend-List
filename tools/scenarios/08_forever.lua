@@ -1,0 +1,105 @@
+-- WoW Forever: regional unique names ("First-Surname", no realm), project 18, secret Battle.net counts, no realm name.
+-- Every world here is a Forever world (w.regional = true), modelled on how Better Friend List handles that client.
+
+local function forever(w)
+    w.regional = true
+    return w
+end
+
+return {
+    { "two friends with surnames see each other; whispers go to First-Surname", function(w, t)
+        forever(w)
+        local me = w:login("me", "Monra", { surname = "Greytusk" })
+        me:slash("/pfl add Braxigar Stonehoof")
+        w:advance(20)
+        local brax = w:login("brax", "Braxigar", { surname = "Stonehoof", zone = "Searing Gorge" })
+        brax:slash("/pfl add Monra Greytusk")
+        w:advance(20)
+        t.eq(me:status("Braxigar Stonehoof"), "online")
+        t.eq(brax:status("Monra Greytusk"), "online")
+        local targets = {}
+        for _, m in ipairs(me.sent) do targets[m.target] = true end
+        t.ok(targets["Braxigar-Stonehoof"], "whispered to First-Surname")
+        t.ok(not targets["Braxigar Stonehoof"], "never to the spelling with a space")
+        -- logging off without a bye is noticed; the server line names the full name and is hidden
+        w:logout(brax, true)
+        w:advance(70)
+        t.eq(me:status("Braxigar Stonehoof"), "offline")
+        t.lacks(me:chatText(), "No player named")
+        -- the window shows the name with a space
+        me.ns.ShowWindow()
+        t.has(me:screen(), "Braxigar Stonehoof")
+    end },
+
+    { "Battle.net friends in Forever are listed with their full name, retail friends are not", function(w, t)
+        forever(w)
+        w:befriend("me", "a1")
+        w:befriend("me", "a2")
+        w:befriend("me", "a3")
+        w:account("a1").project = 18
+        w:account("a2").project = 18
+        w:account("a2").noGameAccounts = true -- only gameAccountInfo, like a secret count
+        w:account("a3").project = 1
+        local me = w:login("me", "Monra", { surname = "Greytusk" })
+        w:login("a1", "Braxigar", { surname = "Stonehoof" })
+        w:login("a2", "Naarosh", { surname = "Stormbringer" })
+        w:login("a3", "Retailguy")
+        local names = {}
+        for _, f in ipairs(me.ns.BlizzardFriends()) do names[#names + 1] = f.full end
+        local all = table.concat(names, ",")
+        t.has(all, "Braxigar-Stonehoof")
+        t.has(all, "Naarosh-Stormbringer")
+        t.lacks(all, "Retailguy")
+        -- picking one adds and invites the right character
+        me.ns.TogglePicker(me.env.PrivateFriendsListFrame)
+        w:advance(3)
+        me.ns.AddAndInvite("Braxigar-Stonehoof")
+        w:advance(3)
+        local brax = w.online["braxigar-stonehoof"]
+        t.eq(#brax.popups, 1, "the invitation arrived")
+        t.has(brax.popups[1].text, "Monra")
+    end },
+
+    { "a secret number of game accounts does not empty the list", function(w, t)
+        forever(w)
+        w:befriend("me", "a1")
+        w:account("a1").project = 18
+        local me = w:login("me", "Monra", { surname = "Greytusk", setup = function(env)
+            env.C_BattleNet.GetFriendNumGameAccounts = function() return "<secret>" end
+            local realInfo = env.C_BattleNet.GetFriendAccountInfo
+            env.C_BattleNet.GetFriendAccountInfo = function(i)
+                local info = realInfo(i)
+                if info then info.gameAccountInfo = env.C_BattleNet.GameInfo(w:account("a1")) end
+                return info
+            end
+        end })
+        w:login("a1", "Braxigar", { surname = "Stonehoof" })
+        local list = me.ns.BlizzardFriends()
+        t.eq(#list, 1)
+        t.eq(list[1].full, "Braxigar-Stonehoof")
+    end },
+
+    { "Esc closes the window without UISpecialFrames; binding labels wait for the world", function(w, t)
+        forever(w)
+        local me = w:login("me", "Monra", { surname = "Greytusk", setup = function(env)
+            env.GetBuildInfo = function() return "1.16.0", "1", "", 16001 end
+        end })
+        local env = me.env
+        t.eq(#env.UISpecialFrames, 0, "not in UISpecialFrames")
+        me.ns.ShowWindow()
+        env.PrivateFriendsListFrame:GetScript("OnKeyDown")(env.PrivateFriendsListFrame, "ESCAPE")
+        t.ok(not env.PrivateFriendsListFrame:IsShown(), "Esc closed it")
+        t.eq(env.BINDING_NAME_PRIVATEFRIENDSLIST_TOGGLE, nil, "label not written during login")
+        me:fire("PLAYER_ENTERING_WORLD", true, false)
+        w:advance(0.1)
+        t.ok(env.BINDING_NAME_PRIVATEFRIENDSLIST_TOGGLE ~= nil, "written right after")
+    end },
+
+    { "client facts are kept for diagnosis", function(w, t)
+        forever(w)
+        local me = w:login("me", "Monra", { surname = "Greytusk" })
+        local db = me.env.PrivateFriendsListDB
+        t.eq(db.client.me, "Monra-Greytusk")
+        t.eq(db.client.unitName, "Monra")
+    end },
+}

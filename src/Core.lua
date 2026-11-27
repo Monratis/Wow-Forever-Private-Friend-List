@@ -29,11 +29,11 @@ local DEFAULTS = {
     toastTime = 6, -- seconds a pop-up stays
     -- what to notify about
     loginNotes = true, -- logs in / logs off
-    afkNotes = true, -- AFK / DND / back
+    afkNotes = false, -- AFK / DND / back
     switchNotes = true, -- switches characters
-    levelNotes = true,
+    levelNotes = false,
     zoneNotes = false, -- zone changes are frequent, so off by default
-    noteNotes = true, -- changes the note
+    noteNotes = false, -- changes the note
     -- the window
     showOffline = true,
     showDetails = true, -- second line under each name (zone, note / last seen)
@@ -73,7 +73,8 @@ local function LowerCodepoint(cp)
 end
 
 local function Lower(s)
-    return (s:gsub("[\0-\127\194-\244][\128-\191]*", function(ch)
+    -- (no zero byte in the pattern: WoW's Lua 5.1 cannot read one there; names never contain it)
+    return (s:gsub("[\1-\127\194-\244][\128-\191]*", function(ch)
         local b1, b2 = ch:byte(1, 2)
         if #ch == 1 then
             return string.char(LowerCodepoint(b1))
@@ -90,49 +91,151 @@ local function Capitalize(s)
     return (s:gsub("^%l", string.upper))
 end
 
+-- Our realm without spaces. Never empty: a client that names no realm (WoW Forever may not) gets a stand-in, so
+-- every "Name-Realm" key still has its two parts.
+local NO_REALM = "Realm"
 local function MyRealm()
     local realm = GetNormalizedRealmName and GetNormalizedRealmName()
-    if type(realm) ~= "string" or realm == "" then
-        realm = (GetRealmName and GetRealmName() or ""):gsub("[%s%-]", "")
+    if type(realm) ~= "string" or realm == "" or IsSecret(realm) then
+        realm = GetRealmName and GetRealmName()
+        realm = (type(realm) == "string" and not IsSecret(realm)) and realm:gsub("[%s%-]", "") or ""
     end
-    return realm
+    return realm ~= "" and realm or NO_REALM
 end
 
 -- "Name" or "Name-Realm" -> "Name-Realm" (realm without spaces, like the game sends it in addon messages)
-local function FullName(name)
+-- ----- character names -----
+-- Two worlds. Classic WoW: a name is one word plus a realm, "Name-Realm". WoW Forever ("regional unique names",
+-- RegionalUniqueNamesEnabled()): a character is a first name plus a surname, unique in the region, and there is no
+-- realm in a name at all. The game joins the two parts with its surname separator ("Braxigar-Stonehoof"); that full
+-- name is what whispers and addon messages use, while the game shows "Braxigar Stonehoof" with a space (Battle.net
+-- reports it that way too). Learned from how Better Friend List handles WoW Forever.
+
+local function IsForever()
+    local build = GetBuildInfo and select(4, GetBuildInfo())
+    build = tonumber(build) or 0
+    return (WOW_PROJECT_CAMELOT ~= nil and WOW_PROJECT_ID == WOW_PROJECT_CAMELOT) or (build >= 16000 and build < 17000)
+end
+
+local regionalCache
+local function Regional()
+    if regionalCache == nil then
+        local ok, on = false, false
+        if type(RegionalUniqueNamesEnabled) == "function" then ok, on = pcall(RegionalUniqueNamesEnabled) end
+        if ok and not IsSecret(on) and on ~= nil then
+            regionalCache = on == true
+        else
+            return IsForever() -- not answered yet: assume what the client is
+        end
+    end
+    return regionalCache
+end
+
+local function SurnameSeparator()
+    local consts = Constants and Constants.CharacterNameSeparatorConsts
+    local sep = consts and consts.CHARACTERNAME_SURNAME_SEPARATOR
+    return (type(sep) == "string" and sep ~= "" and not IsSecret(sep)) and sep or "-"
+end
+
+local function Trim(s)
+    return (s:gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " "))
+end
+
+-- First name + surname -> the game's full name ("Braxigar" + "Stonehoof" -> "Braxigar-Stonehoof").
+local function JoinSurname(first, surname)
+    if not surname or surname == "" then return first end
+    if NameUtil and type(NameUtil.GetFullNameWithoutRealm) == "function" then
+        local ok, full = pcall(NameUtil.GetFullNameWithoutRealm, first, surname)
+        if ok and type(full) == "string" and full ~= "" and not IsSecret(full) and full ~= first then
+            return full
+        end
+    end
+    return first .. SurnameSeparator() .. surname
+end
+
+-- Any spelling of a character -> the one the game uses for whispers and keys:
+-- Forever: "Braxigar Stonehoof" / "Braxigar-Stonehoof" -> "Braxigar-Stonehoof" (a lone first name stays as it is);
+-- elsewhere: "Name" / "Name-Realm" -> "Name-Realm" (realm without spaces).
+local function FullName(name, surnameOrRealm)
     if type(name) ~= "string" or name == "" or IsSecret(name) then
         return nil
     end
-    name = name:gsub("%s", "")
-    local short, realm = name:match("^([^%-]+)%-(.+)$")
-    if short then
-        return short .. "-" .. realm
+    if surnameOrRealm ~= nil and (type(surnameOrRealm) ~= "string" or IsSecret(surnameOrRealm)) then
+        surnameOrRealm = nil
     end
-    return name .. "-" .. MyRealm()
+    name = Trim(name)
+    if name == "" then return nil end
+    if Regional() then
+        local first, last = name:match("^(%S+)%s+(%S+)$")
+        if not first then first, last = name:match("^([^%s%-]+)%-([^%s%-]+)$") end
+        if first then return JoinSurname(first, last) end
+        if surnameOrRealm and surnameOrRealm ~= "" then return JoinSurname(name, Trim(surnameOrRealm)) end
+        return name
+    end
+    local short, realm = name:match("^([^%-]-)%s*%-%s*(.+)$")
+    short = short and Trim(short) or name
+    realm = (realm or surnameOrRealm or ""):gsub("%s", "")
+    return short .. "-" .. (realm ~= "" and realm or MyRealm())
 end
 
-local function ShortName(full)
-    return (tostring(full):match("^([^%-]+)")) or tostring(full)
-end
-
--- The key every character is stored under: full name, lower-case.
-local function CharKey(name)
-    local full = FullName(name)
+-- The key every character is stored under: its full name in lower case.
+local function CharKey(name, surnameOrRealm)
+    local full = FullName(name, surnameOrRealm)
     return full and Lower(full) or nil
 end
 
-local function MyFullName()
-    local name = UnitName("player")
-    return FullName(name)
-end
-
--- Same realm as ours -> just the name (that is how the player knows them); other realm -> Name-Realm.
-local function DisplayName(full)
+-- What a whisper is addressed to. Forever: the full name. Elsewhere: just the name on our own realm.
+local function WhisperTarget(full)
+    if Regional() then return tostring(full) end
     local short, realm = tostring(full):match("^([^%-]+)%-(.+)$")
     if short and Lower(realm) == Lower(MyRealm()) then
         return short
     end
-    return tostring(full)
+    return full
+end
+
+-- How a name is shown: Forever "Braxigar Stonehoof"; elsewhere the name, plus the realm when it is not ours.
+local function DisplayName(full)
+    full = tostring(full)
+    if Regional() then
+        local sep = SurnameSeparator()
+        local first, last = full:match("^(.-)" .. sep:gsub("%p", "%%%0") .. "(.+)$")
+        return first and (first .. " " .. last) or full
+    end
+    local short, realm = full:match("^([^%-]+)%-(.+)$")
+    if short and Lower(realm) == Lower(MyRealm()) then
+        return short
+    end
+    return full
+end
+
+-- The name part for matching what is typed (Forever: first name and surname with a space).
+local function ShortName(full)
+    if Regional() then return DisplayName(full) end
+    return (tostring(full):match("^([^%-]+)")) or tostring(full)
+end
+
+-- Of two spellings of the same character, keep the longer (it carries the surname).
+local function BetterName(old, new)
+    if not old then return new end
+    if not new then return old end
+    return #tostring(new) >= #tostring(old) and new or old
+end
+
+-- A unit's full name (Forever: with the surname, from UnitNameUnmodified).
+local function UnitFullName(unit)
+    if Regional() and type(UnitNameUnmodified) == "function" then
+        local ok, name, surname = pcall(UnitNameUnmodified, unit)
+        if ok and type(name) == "string" and not IsSecret(name) then
+            return FullName(name, surname)
+        end
+    end
+    local name, realm = UnitName(unit)
+    return FullName(name, realm)
+end
+
+local function MyFullName()
+    return UnitFullName("player")
 end
 
 local function Print(msg)
@@ -210,6 +313,48 @@ local function SetClassIcon(tex, token)
 end
 
 -- Loads (or creates) the account-wide saved variables and fills in what is missing.
+-- Errors of this addon are kept in the saved variables (and said once in chat), because the game hides Lua errors by
+-- default and WoW Forever cannot be tested anywhere else. ns.Guard(name, fn, ...) runs fn and catches its error.
+local errorSaid = false
+local function RecordError(where, err)
+    local db = ns.db
+    if db then
+        db.errors = type(db.errors) == "table" and db.errors or {}
+        table.insert(db.errors, 1, string.format("%s %s: %s", date and date("%H:%M:%S") or "", where, tostring(err)))
+        while #db.errors > 15 do table.remove(db.errors) end
+    end
+    if not errorSaid then
+        errorSaid = true
+        Print("|cffff5555" .. tostring(where) .. ": " .. tostring(err) .. "|r")
+    end
+end
+
+-- WoW runs Lua 5.1: its xpcall takes no arguments for the function, so they travel in a closure.
+local function Guard(where, fn, ...)
+    local args, n = { ... }, select("#", ...)
+    local ok, err = xpcall(function() return fn(unpack(args, 1, n)) end, function(e)
+        return tostring(e) .. (debugstack and ("\n" .. (debugstack(2, 4, 0) or "")) or "")
+    end)
+    if not ok then RecordError(where, err) end
+    return ok
+end
+
+-- What the client says about us (written at login; read back from the saved variables when something misbehaves).
+local function Diagnose()
+    local function v(f, ...)
+        if type(f) ~= "function" then return "n/a" end
+        local ok, a = pcall(f, ...)
+        if not ok then return "error" end
+        return IsSecret(a) and "<secret>" or tostring(a)
+    end
+    ns.db.client = {
+        unitName = v(UnitName, "player"), realm = v(GetRealmName), normalizedRealm = v(GetNormalizedRealmName),
+        realmID = v(GetRealmID), project = tostring(WOW_PROJECT_ID), foreverProject = tostring(WOW_PROJECT_CAMELOT),
+        bnetFriends = v(BNGetNumFriends), version = ns.VERSION, me = tostring(ns.MyFullName()),
+        socialUI = tostring(type(_G.SocialUIFrame)), friendsListFrame = tostring(type(_G.FriendsListFrame)),
+    }
+end
+
 local function InitDB()
     local db = PrivateFriendsListDB
     if type(db) ~= "table" then
@@ -228,9 +373,15 @@ local function InitDB()
         db.me.id = NewId() -- tells our friends that all characters of this account are the same person
     end
     if type(db.me.nick) ~= "string" or db.me.nick == "" then
-        db.me.nick = ShortName(MyFullName() or "?")
+        db.me.nick = DisplayName(MyFullName() or "?")
     end
     if type(db.me.note) ~= "string" then db.me.note = "" end
+    -- 1.4: by default only logging in / off and switching characters are announced; earlier versions saved AFK, level
+    -- and note notices as on by default - turned off once (a later choice in the settings stays)
+    if not db.notifyDefaults14 then
+        db.notifyDefaults14 = true
+        db.afkNotes, db.levelNotes, db.noteNotes = false, false, false
+    end
     local OLD_LANG = { pl = "plPL", en = "enUS" } -- 1.0 / 1.1 stored short codes
     db.lang = OLD_LANG[db.lang] or db.lang
     -- up to 1.2 Polish was the default and was saved like a choice; English is the default now, a real choice stays
@@ -245,8 +396,13 @@ ns.Lower = Lower
 ns.Capitalize = Capitalize
 ns.MyRealm = MyRealm
 ns.FullName = FullName
+ns.WhisperTarget = WhisperTarget
 ns.ShortName = ShortName
 ns.CharKey = CharKey
+ns.BetterName = BetterName
+ns.IsForever = IsForever
+ns.Regional = Regional
+ns.UnitFullName = UnitFullName
 ns.MyFullName = MyFullName
 ns.DisplayName = DisplayName
 ns.Print = Print
@@ -254,6 +410,9 @@ ns.After = After
 ns.Truncate = Truncate
 ns.ColorName = ColorName
 ns.InitDB = InitDB
+ns.Guard = Guard
+ns.RecordError = RecordError
+ns.Diagnose = Diagnose
 ns.ClassName = ClassName
 ns.RaceName = RaceName
 ns.SetClassIcon = SetClassIcon

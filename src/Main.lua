@@ -32,8 +32,18 @@ local function RunTest()
     ns.Print(L("test_comm", ns.commReady and L("works") or ("|cffff5555" .. L("broken") .. "|r")))
     ns.Print(L("test_lock", locked and L("yes") or L("no")))
     ns.Print(L("test_people", total, n))
-    ns.Print(L("test_bnet", #ns.BlizzardFriends()))
+    local found = #ns.BlizzardFriends()
+    local scan = ns.LastFriendScan()
+    ns.Print(L("test_bnet", found))
+    ns.Print(L("test_bnet_scan", scan.total or 0, scan.online or 0, scan.wow or 0, scan.added or 0, scan.other or 0,
+        scan.failed or 0))
     ns.Print(L("test_look", ns.Theme.Kind()))
+    local lists = ns.WatchedFriendsLists()
+    ns.Print(L("test_friendslist", lists ~= "" and lists or ("|cffff5555" .. L("test_none") .. "|r")))
+    local errs = ns.db.errors
+    if type(errs) == "table" and errs[1] then
+        ns.Print("|cffff5555" .. errs[1]:match("^[^\n]*") .. "|r")
+    end
     ns.TestToast()
 end
 
@@ -93,24 +103,31 @@ for _, ev in ipairs(DETAIL_EVENTS) do IS_DETAIL[ev] = true end
 local f = CreateFrame("Frame")
 f:RegisterEvent("ADDON_LOADED")
 f:RegisterEvent("PLAYER_LOGIN")
-f:SetScript("OnEvent", function(self, event, ...)
+local function OnEvent(self, event, ...)
     if event == "ADDON_LOADED" then
         if ... == ADDON then
             ns.InitDB()
             ns.RosterRebuild()
-        elseif ns.db and ns.TryHookFriendsList() then
-            self:UnregisterEvent("ADDON_LOADED") -- the Blizzard friend list (load-on-demand) is hooked: done
+        elseif ns.db and ns.loggedIn then
+            ns.WatchFriendsList() -- a Blizzard friend list may load on demand (Social UI / FriendsFrame)
         end
     elseif event == "PLAYER_LOGIN" then
         ns.RegisterPanel()
         ns.SetupMinimap()
         ns.RegisterMovers() -- after every addon has loaded, so the UI suites' mover screens exist
-        if ns.TryHookFriendsList() then self:UnregisterEvent("ADDON_LOADED") end
+        ns.loggedIn = true
+        if ns.IsForever() then
+            self:RegisterEvent("PLAYER_ENTERING_WORLD")
+        end
+        ns.WatchFriendsList()
+        ns.Diagnose()
         if ns.StartComm() then
             for _, ev in ipairs(STATE_EVENTS) do pcall(self.RegisterEvent, self, ev) end
             for _, ev in ipairs(DETAIL_EVENTS) do pcall(self.RegisterEvent, self, ev) end
             self:RegisterEvent("CHAT_MSG_ADDON")
             self:RegisterEvent("CHAT_MSG_SYSTEM")
+            self:RegisterEvent("CHAT_MSG_WHISPER")
+            self:RegisterEvent("CHAT_MSG_WHISPER_INFORM")
             self:RegisterEvent("PLAYER_LOGOUT")
             -- a moment after login: the zone is known and the chat throttle is not busy with the login burst
             ns.After(5, ns.CheckEveryone)
@@ -121,6 +138,9 @@ f:SetScript("OnEvent", function(self, event, ...)
     elseif event == "CHAT_MSG_ADDON" then
         local prefix, text, channel, sender = ...
         ns.OnAddonMessage(prefix, text, channel, sender)
+    elseif event == "CHAT_MSG_WHISPER" or event == "CHAT_MSG_WHISPER_INFORM" then
+        local _, who = ...
+        ns.RememberWhisper(who)
     elseif event == "CHAT_MSG_SYSTEM" then
         ns.OnSystemMessage((...))
     elseif event == "PLAYER_FLAGS_CHANGED" then
@@ -129,18 +149,28 @@ f:SetScript("OnEvent", function(self, event, ...)
         ns.BroadcastSoon(STATE_DELAY[event])
     elseif IS_DETAIL[event] then
         ns.BroadcastDetailsSoon()
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        self:UnregisterEvent("PLAYER_ENTERING_WORLD")
+        ns.After(0, ns.WriteBindingLabels) -- a timer runs after every PLAYER_ENTERING_WORLD handler
     elseif event == "PLAYER_LOGOUT" then
         ns.SayBye()
     end
-end)
+end
+f:SetScript("OnEvent", function(self, event, ...) ns.Guard(event, OnEvent, self, event, ...) end)
 
--- Esc > Options > Keybindings > AddOns: a key of its own (Bindings.xml calls the slash command; no extra global)
-BINDING_HEADER_PRIVATEFRIENDSLIST = "Private Friends List"
-BINDING_NAME_PRIVATEFRIENDSLIST_TOGGLE = L("bind_toggle")
+-- Esc > Options > Keybindings > AddOns: a key of its own (Bindings.xml calls the slash command). On WoW Forever the
+-- labels are written only after PLAYER_ENTERING_WORLD has finished: the protected Group Finder starts there and reads
+-- the binding labels, and an addon-written one would taint it (learned from Better Friend List).
+local function WriteBindingLabels()
+    BINDING_HEADER_PRIVATEFRIENDSLIST = "Private Friends List"
+    BINDING_NAME_PRIVATEFRIENDSLIST_TOGGLE = L("bind_toggle")
+end
+if not ns.IsForever() then WriteBindingLabels() end
+ns.WriteBindingLabels = WriteBindingLabels
 
 SLASH_PRIVATEFRIENDSLIST1 = "/pfl"
 SLASH_PRIVATEFRIENDSLIST2 = "/privatefriends"
-SlashCmdList.PRIVATEFRIENDSLIST = Slash
+SlashCmdList.PRIVATEFRIENDSLIST = function(msg) ns.Guard("/pfl", Slash, msg) end
 
 ns.SetMyNote = SetMyNote
 ns.SetMyNick = SetMyNick

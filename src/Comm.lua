@@ -184,7 +184,7 @@ Pump = function()
     local ckey = CharKey(item.target)
     lastSent[ckey] = GetTime()
     local text = type(item.text) == "function" and item.text() or item.text -- built at send time: always fresh
-    local ok, result = pcall(C_ChatInfo.SendAddonMessage, ns.PREFIX, text, "WHISPER", item.target)
+    local ok, result = pcall(C_ChatInfo.SendAddonMessage, ns.PREFIX, text, "WHISPER", ns.WhisperTarget(item.target))
     if ok and IsThrottleResult(result) then
         table.insert(queue, 1, item)
         After(3, Pump)
@@ -270,13 +270,14 @@ end
 local function CheckEveryone()
     lastStateCore, lastDetails = StateCore(), MyDetails()
     SendStateTo(ns.AllChars(), true)
+    ns.ResendInvites()
 end
 
 local function SayBye()
     if not ns.commReady or Locked() then return end
     local text = table.concat({ "B", ns.PROTOCOL, Field(ns.db.me.id) }, "~")
     for _, entry in ipairs(ns.PresentChars()) do
-        pcall(C_ChatInfo.SendAddonMessage, ns.PREFIX, text, "WHISPER", entry[2])
+        pcall(C_ChatInfo.SendAddonMessage, ns.PREFIX, text, "WHISPER", ns.WhisperTarget(entry[2]))
     end
 end
 
@@ -386,7 +387,10 @@ local function StartComm()
     end
     if C_Timer and C_Timer.NewTicker then
         C_Timer.NewTicker(HEARTBEAT, function() SendStateTo(ns.PresentChars(), true) end)
-        C_Timer.NewTicker(SLOW_CHECK, function() SendStateTo(ns.AbsentChars(), true) end)
+        C_Timer.NewTicker(SLOW_CHECK, function()
+            SendStateTo(ns.AbsentChars(), true)
+            ns.ResendInvites()
+        end)
     end
     return true
 end
