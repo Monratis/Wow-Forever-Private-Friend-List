@@ -50,6 +50,11 @@ settings are kept (they live in the `WTF` folder, not in the addon folder).
 - A minimap button (also in the minimap addon menu): `online/total`, a tooltip with who is where; grey when nobody
   is online. Left-click opens the list, right-click the settings.
 
+## Opening it
+
+- **O** (Blizzard's friend list): the list opens right next to it and closes with it.
+- The minimap button, `/pfl`, or a key of its own: Esc > Options > Keybindings > AddOns > Private Friends List.
+
 ## Settings and look
 
 Everything is in the window's **Settings** tab (`/pfl options`): notifications and what triggers them, the window,
@@ -85,7 +90,7 @@ change the Battle.net status. Offline is detected from the send result / the ser
 
 ## Languages
 
-Polish (default), English, German, French, Spanish, Russian, or the game's language ("auto") - Settings > Language.
+English (default), Polish, German, French, Spanish, Russian, or the game's language ("auto") - Settings > Language.
 
 ## Limits
 

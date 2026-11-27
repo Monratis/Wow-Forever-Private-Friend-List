@@ -8,7 +8,7 @@
 ## IconTexture: Interface/AddOns/PrivateFriendsList/icon.tga
 ## Author: Monratis
 ## X-Website: https://github.com/Monratis/Wow-Forever-Private-Friend-List
-## Version: 1.2.0
+## Version: 1.3.0
 ## SavedVariables: PrivateFriendsListDB
 src/libs/LibStub/LibStub.lua
 src/libs/CallbackHandler-1.0/CallbackHandler-1.0.lua
@@ -32,6 +32,7 @@ src/Comm.lua
 src/Friends.lua
 src/Settings.lua
 src/UI.lua
+src/FriendsDock.lua
 src/Minimap.lua
 src/Panel.lua
 src/Movers.lua

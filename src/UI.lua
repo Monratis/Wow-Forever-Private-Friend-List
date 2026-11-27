@@ -316,7 +316,7 @@ end
 
 -- ----- window -----
 local function PlaceWindow()
-    if not win or win.moverOwned then return end
+    if not win or win.moverOwned or win.docked then return end
     local p = type(ns.db.window) == "table" and ns.db.window.point and ns.db.window or DEFAULT_POS
     win:ClearAllPoints()
     win:SetPoint(p.point, UIParent, p.relPoint, p.x, p.y)
@@ -445,11 +445,11 @@ local function CreateWindow()
     win:EnableMouse(true)
     win:RegisterForDrag("LeftButton")
     win:SetScript("OnDragStart", function(self)
-        if not ns.db.lockWindow and not self.moverOwned then self:StartMoving() end
+        if not ns.db.lockWindow and not self.moverOwned and not self.docked then self:StartMoving() end
     end)
     win:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
-        if self.moverOwned then return end
+        if self.moverOwned or self.docked then return end
         local point, _, relPoint, x, y = self:GetPoint(1)
         if point then StoreWindowPos(point, relPoint, x, y) end
     end)

@@ -108,6 +108,19 @@ local function tolerantFrames(client)
     function Frame:SetText(t) self._text = t == nil and "" or tostring(t) end
     function Frame:GetText() return self._text end
     function Frame:SetScript(n, fn) self._scripts[n] = fn end
+    function Frame:HookScript(n, fn)
+        local old = self._scripts[n]
+        self._scripts[n] = old and function(...) old(...); fn(...) end or fn
+    end
+    function Frame:GetParent() return self._parent end
+    function Frame:IsVisible()
+        local x = self
+        while x do
+            if not x._shown then return false end
+            x = x._parent
+        end
+        return true
+    end
     function Frame:GetScript(n) return self._scripts[n] end
     function Frame:RegisterEvent(ev) self._events[ev] = true end
     function Frame:UnregisterEvent(ev) self._events[ev] = nil end
@@ -138,6 +151,10 @@ function World:login(accountName, charName, opts)
     opts = opts or {}
     local world = self
     local account = self:account(accountName)
+    if account.db == nil and not opts.fresh then
+        -- the older scenarios read Polish texts: their accounts start as if Polish had been picked in the settings
+        account.db = { lang = "plPL", langPicked = true }
+    end
     local client = { name = charName, realm = opts.realm or self.realm, class = opts.class or "WARRIOR",
         level = opts.level or 60, version = opts.version, zone = opts.zone or "Orgrimmar", afk = false, dnd = false, locked = false,
         frames = {}, errors = {}, chat = {}, sent = {}, filters = {}, account = account, world = self }

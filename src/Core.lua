@@ -39,7 +39,9 @@ local DEFAULTS = {
     showDetails = true, -- second line under each name (zone, note / last seen)
     scale = 1,
     lockWindow = false,
-    lang = "plPL", -- "auto" = the game's language (the game has no Polish client, so Polish is the default)
+    lang = "enUS", -- "auto" = the game's language
+    withFriends = true, -- open together with Blizzard's friend list (O key)
+    dockFriends = true, -- ... and sit right next to it
     width = 440,
     hintSeen = false, -- the first-run welcome was shown
     -- what our friends get about us
@@ -231,6 +233,8 @@ local function InitDB()
     if type(db.me.note) ~= "string" then db.me.note = "" end
     local OLD_LANG = { pl = "plPL", en = "enUS" } -- 1.0 / 1.1 stored short codes
     db.lang = OLD_LANG[db.lang] or db.lang
+    -- up to 1.2 Polish was the default and was saved like a choice; English is the default now, a real choice stays
+    if not db.langPicked and db.lang == "plPL" then db.lang = "enUS" end
     ns.db = db
     return db
 end

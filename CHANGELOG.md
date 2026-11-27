@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0
+
+- Opens together with Blizzard's friend list (the O key, the micro menu or a friends skin like EllesmereUI's) and
+  sits right next to it; closing the Blizzard list closes it too. Both can be switched off in Settings > Window.
+- A key binding of its own: Esc > Options > Keybindings > AddOns > Private Friends List.
+- English is the default language now (an earlier default Polish switches to English; a language picked in the
+  settings stays).
+
 ## 1.2.0
 
 - New name: Private Friends List (folder `PrivateFriendsList`, commands `/pfl` and `/privatefriends`). Remove the old

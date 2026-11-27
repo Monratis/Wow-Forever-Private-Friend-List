@@ -95,14 +95,17 @@ f:RegisterEvent("ADDON_LOADED")
 f:RegisterEvent("PLAYER_LOGIN")
 f:SetScript("OnEvent", function(self, event, ...)
     if event == "ADDON_LOADED" then
-        if ... ~= ADDON then return end
-        self:UnregisterEvent("ADDON_LOADED")
-        ns.InitDB()
-        ns.RosterRebuild()
+        if ... == ADDON then
+            ns.InitDB()
+            ns.RosterRebuild()
+        elseif ns.db and ns.TryHookFriendsList() then
+            self:UnregisterEvent("ADDON_LOADED") -- the Blizzard friend list (load-on-demand) is hooked: done
+        end
     elseif event == "PLAYER_LOGIN" then
         ns.RegisterPanel()
         ns.SetupMinimap()
         ns.RegisterMovers() -- after every addon has loaded, so the UI suites' mover screens exist
+        if ns.TryHookFriendsList() then self:UnregisterEvent("ADDON_LOADED") end
         if ns.StartComm() then
             for _, ev in ipairs(STATE_EVENTS) do pcall(self.RegisterEvent, self, ev) end
             for _, ev in ipairs(DETAIL_EVENTS) do pcall(self.RegisterEvent, self, ev) end
@@ -130,6 +133,10 @@ f:SetScript("OnEvent", function(self, event, ...)
         ns.SayBye()
     end
 end)
+
+-- Esc > Options > Keybindings > AddOns: a key of its own (Bindings.xml calls the slash command; no extra global)
+BINDING_HEADER_PRIVATEFRIENDSLIST = "Private Friends List"
+BINDING_NAME_PRIVATEFRIENDSLIST_TOGGLE = L("bind_toggle")
 
 SLASH_PRIVATEFRIENDSLIST1 = "/pfl"
 SLASH_PRIVATEFRIENDSLIST2 = "/privatefriends"
