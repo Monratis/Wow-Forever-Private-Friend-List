@@ -40,7 +40,7 @@ local MOVABLES = {
         saved = function() return ns.db and ns.db.window end,
         clear = function() ns.db.window = nil end,
         apply = function() ns.PlaceWindow() end,
-        default = { point = "CENTER", x = 0, y = 80 },
+        default = ns.WINDOW_DEFAULT_POS,
     },
     {
         key = "PFL_Toasts", owner = "PrivateFriendsListToasts", moverName = "PrivateFriendsListToasts",
@@ -53,7 +53,7 @@ local MOVABLES = {
         saved = function() return ns.db and ns.db.toastPos end,
         clear = function() ns.db.toastPos = nil end,
         apply = function() ns.PlaceToastHolder() end,
-        default = { point = "TOP", x = 0, y = -140 },
+        default = ns.TOAST_DEFAULT_POS,
     },
 }
 

@@ -141,4 +141,26 @@ return {
         me.ns.ShowWindow("list")
         t.has(me:screen(), "Lista")
     end },
+
+    { "the tabs are buttons: exactly one is selected, hover works", function(w, t)
+        local me = w:login("me", "Monra")
+        me.ns.ShowWindow("settings")
+        local tabs = {}
+        for _, f in ipairs(me.frames) do
+            if rawget(f, "SetSelected") and rawget(f, "bg") and rawget(f, "text") then tabs[#tabs + 1] = f end
+        end
+        t.eq(#tabs, 2, "two tabs")
+        local function selected()
+            local out = {}
+            for _, f in ipairs(tabs) do if f.selected then out[#out + 1] = f.text:GetText() end end
+            return table.concat(out, ",")
+        end
+        t.eq(selected(), "Ustawienia")
+        for _, f in ipairs(tabs) do
+            f._scripts.OnEnter(f)
+            f._scripts.OnLeave(f)
+        end
+        me.ns.ShowWindow("list")
+        t.eq(selected(), "Lista")
+    end },
 }

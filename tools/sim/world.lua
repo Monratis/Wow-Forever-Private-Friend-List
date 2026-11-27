@@ -385,7 +385,8 @@ function World:login(accountName, charName, opts)
     env.IsInRaid = function() return false end
     env.GetNumGroupMembers = function() return client.groupSize or 0 end
     env.GetMaxPlayerLevel = function() return 60 end
-    env.LOCALIZED_CLASS_NAMES_MALE = { ROGUE = "Łotrzyk", WARRIOR = "Wojownik", MAGE = "Mag", PRIEST = "Kapłan" }
+    env.LOCALIZED_CLASS_NAMES_MALE = { ROGUE = "Łotrzyk", WARRIOR = "Wojownik", MAGE = "Mag", PRIEST = "Kapłan",
+        SHAMAN = "Szaman" }
     env.CLASS_ICON_TCOORDS = setmetatable({}, { __index = function() return { 0, 1, 0, 1 } end })
     env.C_CreatureInfo = { GetRaceInfo = function(id) return { raceName = id == 1 and "Człowiek" or "Ork" } end }
     env.HideUIPanel = function() end

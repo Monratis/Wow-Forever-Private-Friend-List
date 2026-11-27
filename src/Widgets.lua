@@ -261,21 +261,46 @@ local function Header(parent, text)
 end
 
 -- Tab buttons along the top of a window: text with a line under the selected one.
+-- A tab that looks like a button: a filled box with an edge; the selected one is tinted with the accent color and has
+-- an accent strip at the bottom, hovering lights a tab up.
 local function Tab(parent, text, onClick)
     local t = CreateFrame("Button", nil, parent)
+    t.bg = FlatBox(t, 0.1, 0.1, 0.12, 0.9)
     t.text = Text(t, 13, "GameFontNormal")
     t.text:SetPoint("CENTER", 0, 1)
     t.text:SetText(text)
-    t:SetSize(t.text:GetStringWidth() + 20, 22)
+    t:SetSize(t.text:GetStringWidth() + 28, 24)
     t.line = t:CreateTexture(nil, "ARTWORK")
     t.line:SetHeight(2)
-    t.line:SetPoint("BOTTOMLEFT", 4, 0)
-    t.line:SetPoint("BOTTOMRIGHT", -4, 0)
+    t.line:SetPoint("BOTTOMLEFT", 1, 1)
+    t.line:SetPoint("BOTTOMRIGHT", -1, 1)
+    local function Paint()
+        local r, g, b = Theme.Accent()
+        if t.selected then
+            t.bg:SetColorTexture(r * 0.3 + 0.06, g * 0.3 + 0.06, b * 0.3 + 0.06, 1)
+            SetEdgeColor(t, r, g, b)
+            t.text:SetTextColor(1, 1, 1)
+        elseif t.hover then
+            t.bg:SetColorTexture(0.18, 0.18, 0.21, 1)
+            SetEdgeColor(t, r * 0.7, g * 0.7, b * 0.7)
+            t.text:SetTextColor(0.95, 0.95, 0.95)
+        else
+            t.bg:SetColorTexture(0.1, 0.1, 0.12, 0.9)
+            SetEdgeColor(t, 0.25, 0.25, 0.28)
+            t.text:SetTextColor(0.65, 0.65, 0.65)
+        end
+        t.line:SetColorTexture(r, g, b, 1)
+        t.line:SetShown(t.selected == true)
+    end
     t:SetScript("OnClick", onClick)
-    OnAccent(function(r, g, b) t.line:SetColorTexture(r, g, b, 1) end)
+    t:SetScript("OnEnter", function() t.hover = true; Paint() end)
+    t:SetScript("OnLeave", function() t.hover = false; Paint() end)
+    t:SetScript("OnMouseDown", function() t.text:SetPoint("CENTER", 1, 0) end)
+    t:SetScript("OnMouseUp", function() t.text:SetPoint("CENTER", 0, 1) end)
+    OnAccent(Paint)
     function t.SetSelected(_, on)
-        t.line:SetShown(on)
-        if on then t.text:SetTextColor(1, 1, 1) else t.text:SetTextColor(0.6, 0.6, 0.6) end
+        t.selected = on
+        Paint()
     end
     return t
 end
