@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1.3
+
+- New icon: two friends joined by a locked infinity sign, on the minimap button, in the window, the pop-ups and
+  the addon list.
+
 ## 1.3.1.2
 
 - Now also on CurseForge: install and update it with the CurseForge app (or WowUp) instead of downloading each
