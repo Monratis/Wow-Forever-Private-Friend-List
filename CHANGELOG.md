@@ -16,8 +16,8 @@
   class color. "Friends..." shows status, class icon, the name in class color, level, Battle.net name and zone.
 - By default only logging in, logging off and switching characters are announced (AFK, level, zone and note notices
   can be switched on in Settings).
-- The name box says it: any character can be added by name, also offline (a friend who appears offline gets the
-  invitation once they log in).
+- The name box says it: any character can be added by name, also offline (they get the invitation once they log
+  in).
 
 - Name suggestions in the add box: typing shows matching characters, an empty box shows everyone the addon knows -
   Battle.net friends playing this game, the character friend list (offline ones too), the guild, the group and people
@@ -88,7 +88,7 @@
 ## 1.0.0
 
 - First version: private friend list with online / AFK / DND / offline, character, level, zone and note.
-- Works for friends who appear offline on Battle.net (hidden addon whispers between characters).
+- Works on its own, without the Blizzard friend list (addon messages between characters).
 - Notifications on screen, in chat and with a sound.
 - Minimap button with a tooltip of who is online.
 - Pick friends from the Blizzard friend list (ticks who has the addon) and invitations.

@@ -1,7 +1,7 @@
 # Private Friends List
 
 A private friend list for **WoW Forever** (Midnight engine, Interface `16001`) that does not rely on the Blizzard
-friend list - so it also shows a friend who appears offline on Battle.net.
+friend list.
 
 Everyone on the list needs the addon.
 
@@ -76,7 +76,6 @@ change the Battle.net status. Offline is detected from the send result / the ser
   your guild, your group and people you whispered recently. Typing narrows it down; arrows + Enter, Tab or a click
   picks someone. A Battle.net name (e.g. `Kasia`) finds that friend's character. `/pfl add Name` works too.
 - Someone who is offline gets the invitation when they log in (it is sent again until they answer).
-- A friend who appears offline on Battle.net adds *you* (they can see you): you get the invitation and click Add.
 
 ## Privacy
 
