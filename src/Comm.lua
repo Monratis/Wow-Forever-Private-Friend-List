@@ -4,8 +4,8 @@
 -- Messages (fields separated by "~", every one starts with kind~protocol~accountId):
 --   S~1~id~nick~class~level~xp~flags~zone~subzone~instance~group~want~version
 --        what changes often. flags: A = AFK, D = DND, X = dead. want = "1": please answer with your own S
---   D~1~id~class~raceID~guild~ilvl~professions~note
---        what changes rarely (sent on request and when it changes)
+--   D~1~id~class~raceID~guild~ilvl~professions~note~attunes
+--        what changes rarely (sent on request and when it changes). attunes: one letter per raid (see Attune.lua)
 --   R~1~id            please send me your D
 --   B~1~id            I am logging out (or reloading)
 --   Q~1~id~nick~version / Y~1~id~nick~version   "do you have the addon?" / "yes"
@@ -94,14 +94,34 @@ local function MyState(want)
 end
 
 local newerNoticed = false
--- Someone runs a newer version than ours: say so once per session.
+local UPDATE_COLOR = "|cffff9933"
+-- Someone runs a newer version than ours: say so once per session, and remember the version so the next logins
+-- remind us too (until we update), even when nobody with it is online.
 local function CheckVersion(full, version)
     if type(version) ~= "string" or version == "" then return end
     local ckey = CharKey(full)
     if ckey and ns.IsListedChar(ckey) then ns.LiveOf(ckey).version = version end
-    if not newerNoticed and ns.CompareVersions(version, ns.VERSION) > 0 then
+    if ns.CompareVersions(version, ns.VERSION) <= 0 then return end
+    local db = ns.db
+    if db and (not db.newestVersion or ns.CompareVersions(version, db.newestVersion) > 0) then
+        db.newestVersion = Field(version, 16)
+    end
+    if not newerNoticed then
         newerNoticed = true
-        ns.Print(ns.L("newer_version", ns.DisplayName(full), version, ns.VERSION))
+        ns.Print(UPDATE_COLOR .. ns.L("newer_version", ns.DisplayName(full), version, ns.VERSION) .. "|r")
+    end
+end
+
+-- At login: a newer version seen earlier and still not installed gets a reminder; once updated it is forgotten.
+local function RemindUpdate()
+    local db = ns.db
+    local newest = db and db.newestVersion
+    if type(newest) ~= "string" then return end
+    if ns.CompareVersions(newest, ns.VERSION) <= 0 then
+        db.newestVersion = nil
+    elseif not newerNoticed then
+        newerNoticed = true
+        ns.Print(UPDATE_COLOR .. ns.L("update_reminder", newest, ns.VERSION) .. "|r")
     end
 end
 
@@ -136,14 +156,15 @@ local function MyDetails()
     local _, class = SafeCall(UnitClass, "player")
     local _, _, raceID = SafeCall(UnitRace, "player")
     local guild = db.shareGuild and SafeString(SafeCall(GetGuildInfo, "player")) or ""
-    local ilvl, profs = "", ""
+    local ilvl, profs, attunes = "", "", ""
     if db.shareGear then
         local _, equipped = SafeCall(GetAverageItemLevel)
         if type(equipped) == "number" and equipped > 0 then ilvl = math.floor(equipped + 0.5) end
         profs = Professions()
+        attunes = ns.MyAttunes()
     end
     return table.concat({ "D", ns.PROTOCOL, Field(db.me.id), Field(class), tonumber(raceID) or "", Field(guild, 32),
-        ilvl, Field(profs, 70), Field(db.me.note, 80) }, "~")
+        ilvl, Field(profs, 70), Field(db.me.note, 80), Field(attunes, 8) }, "~")
 end
 
 -- ----- sending -----
@@ -325,7 +346,7 @@ local function OnAddonMessage(prefix, text, channel, sender)
         end
     elseif kind == "D" then
         ns.OnDetails(full, { id = id, class = Blank(f[4]), raceID = tonumber(f[5]), guild = Blank(f[6]),
-            ilvl = tonumber(f[7]), profs = Blank(f[8]), note = f[9] or "" })
+            ilvl = tonumber(f[7]), profs = Blank(f[8]), note = f[9] or "", attunes = f[10] or "" })
     elseif kind == "R" then
         if ns.IsListedChar(CharKey(full)) or ns.IsListedId(id) then
             Send(full, "D")
@@ -397,6 +418,7 @@ end
 
 ns.StartComm = StartComm
 ns.CheckEveryone = CheckEveryone
+ns.RemindUpdate = RemindUpdate
 ns.BroadcastSoon = BroadcastSoon
 ns.BroadcastDetailsSoon = BroadcastDetailsSoon
 ns.SayBye = SayBye

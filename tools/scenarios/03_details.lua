@@ -102,11 +102,57 @@ return {
         t.has(screen, "Duskwood")
     end },
 
+    { "item level and raid attunements: in the row, in the tooltip, updated on a quest turn-in", function(w, t)
+        local me = friends(w, { class = "WARRIOR", level = 60, zone = "Burning Steppes" })
+        local luk = w.online["kaelen-testrealm"]
+        luk.ilvl = 58
+        luk.quests = { [7848] = true, [6602] = true } -- Molten Core, Onyxia (Horde)
+        luk:fire("PLAYER_EQUIPMENT_CHANGED")
+        w:advance(20)
+        local ch = me:row("Kaelen").char
+        t.eq(ch.ilvl, 58)
+        t.eq(ch.attunes, "MO")
+        me.ns.ShowWindow()
+        t.has(me:screen(), "ilvl 58", "the item level is in the row")
+        local tip = {}
+        for _, l in ipairs(me.ns.RowTooltipLines(me:row("Kaelen"))) do tip[#tip + 1] = l[1] .. " = " .. (l[2] or "") end
+        tip = table.concat(tip, "\n")
+        t.has(tip, "Dostęp do rajdów")
+        t.has(tip, "Molten Core")
+        t.has(tip, "Onyxia's Lair")
+        t.lacks(tip, "Blackwing Lair")
+        -- finishing Blackhand's Command sends the details again
+        luk.quests[7761] = true
+        luk:fire("QUEST_TURNED_IN", 7761)
+        w:advance(20)
+        t.eq(me:row("Kaelen").char.attunes, "MOB")
+        t.has(table.concat((function()
+            local o = {}
+            for _, l in ipairs(me.ns.RowTooltipLines(me:row("Kaelen"))) do o[#o + 1] = l[2] or "" end
+            return o
+        end)(), "\n"), "Blackwing Lair")
+        -- the row shows one icon per raid
+        local icons = 0
+        for _, f in ipairs(me.frames) do
+            if f._shown and type(f._texture) == "string" and f._texture:find("INV_Misc_Head_Dragon", 1, true) then
+                icons = icons + 1
+            end
+        end
+        t.ok(icons >= 2, "Onyxia and BWL icons in the row: " .. icons)
+        -- with gear sharing off, nothing is sent
+        luk.env.PrivateFriendsListDB.shareGear = false
+        luk.ns.BroadcastDetailsSoon()
+        w:advance(20)
+        t.eq(me:row("Kaelen").char.attunes, nil, "attunements stay private")
+        t.eq(me:row("Kaelen").char.ilvl, nil)
+    end },
+
     { "every message fits into 255 bytes even with long texts", function(w, t)
         local me, luk = friends(w, { zone = string.rep("Ż", 60) })
         luk.subzone = string.rep("ą", 60)
         luk.guild = string.rep("G", 60)
         luk.prof1, luk.prof1rank = string.rep("P", 90), 300
+        luk.ilvl, luk.quests = 999, { [7848] = true, [6602] = true, [7761] = true, [9121] = true }
         luk:slash("/pfl note " .. string.rep("ł", 100))
         luk:slash("/pfl nick " .. string.rep("N", 40))
         luk:fire("ZONE_CHANGED")

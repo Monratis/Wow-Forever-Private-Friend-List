@@ -44,9 +44,9 @@ local function withPeople(w, lang)
     local ns = me.ns
     local people = {
         { "Kaelen", "ROGUE", 1, 42, 63, "Stranglethorn Vale", "Booty Bay", "p", "P3", "Nocne Wilki", 37,
-            "Alchemy 150, Herbalism 175", "only for a moment", "" },
-        { "Mrozna", "MAGE", 7, 60, nil, "Ironforge", "The Commons", nil, nil, nil, 61, nil, "", "A" },
-        { "Grubytom", "WARRIOR", 3, 57, 12, "Blackrock Mountain", nil, "r", "R32", "Ostatni Bastion", 55, nil, "", "D" },
+            "Alchemy 150, Herbalism 175", "only for a moment", "", "" },
+        { "Mrozna", "MAGE", 7, 60, nil, "Ironforge", "The Commons", nil, nil, nil, 61, nil, "", "A", "MOBN" },
+        { "Grubytom", "WARRIOR", 3, 57, 12, "Blackrock Mountain", nil, "r", "R32", "Ostatni Bastion", 55, nil, "", "D", "MO" },
     }
     for _, p in ipairs(people) do
         ns.AddByName(p[1])
@@ -54,7 +54,7 @@ local function withPeople(w, lang)
         ns.OnState(full, { id = "id" .. p[1], nick = p[1], class = p[2], level = p[4], xp = p[5], flags = p[14],
             zone = p[6], subzone = p[7], inst = p[8], group = p[9] })
         ns.OnDetails(full, { id = "id" .. p[1], class = p[2], raceID = p[3], guild = p[10], ilvl = p[11],
-            profs = p[12], note = p[13] })
+            profs = p[12], note = p[13], attunes = p[15] })
     end
     for _, name in ipairs({ "Leafy", "Holymike" }) do
         ns.AddByName(name)
