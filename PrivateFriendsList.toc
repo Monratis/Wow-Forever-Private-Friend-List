@@ -9,7 +9,7 @@
 ## Author: Monratis
 ## X-Curse-Project-ID: 1834855
 ## X-Website: https://github.com/Monratis/Wow-Forever-Private-Friend-List
-## Version: 1.3.1.4
+## Version: 1.3.1.5
 ## SavedVariables: PrivateFriendsListDB
 src/libs/LibStub/LibStub.lua
 src/libs/CallbackHandler-1.0/CallbackHandler-1.0.lua
@@ -29,6 +29,7 @@ src/Theme.lua
 src/Widgets.lua
 src/Roster.lua
 src/Toast.lua
+src/Attune.lua
 src/Comm.lua
 src/Friends.lua
 src/Suggest.lua

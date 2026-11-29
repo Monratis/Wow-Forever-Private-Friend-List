@@ -95,8 +95,8 @@ local STATE_DELAY = {
 }
 local STATE_EVENTS = { "PLAYER_FLAGS_CHANGED" }
 for ev in pairs(STATE_DELAY) do STATE_EVENTS[#STATE_EVENTS + 1] = ev end
--- Our details (class, guild, item level, professions): sent rarely, only when the result changes.
-local DETAIL_EVENTS = { "PLAYER_GUILD_UPDATE", "PLAYER_EQUIPMENT_CHANGED", "SKILL_LINES_CHANGED" }
+-- Our details (class, guild, item level, professions, raid attunements): sent rarely, only when the result changes.
+local DETAIL_EVENTS = { "PLAYER_GUILD_UPDATE", "PLAYER_EQUIPMENT_CHANGED", "SKILL_LINES_CHANGED", "QUEST_TURNED_IN" }
 local IS_DETAIL = {}
 for _, ev in ipairs(DETAIL_EVENTS) do IS_DETAIL[ev] = true end
 
@@ -132,6 +132,7 @@ local function OnEvent(self, event, ...)
             -- a moment after login: the zone is known and the chat throttle is not busy with the login burst
             ns.After(5, ns.CheckEveryone)
         end
+        ns.After(8, ns.RemindUpdate) -- after the login chat spam, like the welcome
         if not ns.db.hintSeen then
             ns.After(4, Welcome) -- after the login chat spam, so it is not buried
         end

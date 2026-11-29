@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.1.5
+
+- Item level in every row, next to the character: the average equipped item level of your friend's character.
+- Raid attunements: small icons at the end of a row for Molten Core, Onyxia's Lair, Blackwing Lair and Naxxramas,
+  and a "Raid attunements" line in the tooltip. Each client checks its own finished attunement quests and sends the
+  result again right after a quest is turned in. Shared with the item level and professions (Settings: "Gear,
+  professions, raids"); friends see the icons once they run this version too.
+- Update notice: when a friend runs a newer version, a line in chat says so and where to get it (CurseForge or
+  GitHub). The newer version is remembered, so every login reminds you until you update, even with nobody online.
+
 ## 1.3.1.4
 
 - List rows: a bigger class icon, the level always on the left under the status dot, and only the class next to the

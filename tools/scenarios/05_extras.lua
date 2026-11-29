@@ -26,6 +26,27 @@ return {
         t.lacks(luk:chatText(), "nowszą wersję", "the newer side says nothing")
     end },
 
+    { "a newer version seen once is remembered: reminder at the next logins until updated", function(w, t)
+        local me, luk = friends(w, { version = "99.0.0" })
+        t.has(me:chatText(), "CurseForge", "says where to get it")
+        w:logout(luk)
+        w:logout(me)
+        w:advance(30)
+        me = w:login("me", "Monra")
+        w:advance(10)
+        t.has(me:chatText(), "Dostępna jest nowsza wersja addonu: 99.0.0", "reminded with nobody online")
+        local n = 0
+        for _, line in ipairs(me.chat) do if line:find("99.0.0", 1, true) then n = n + 1 end end
+        t.eq(n, 1, "one line per session")
+        -- after updating, nothing more is said and the version is forgotten
+        w:logout(me)
+        w:advance(30)
+        me = w:login("me", "Monra", { version = "99.0.0" })
+        w:advance(10)
+        t.lacks(me:chatText(), "nowsza wersja")
+        t.eq(db(me).newestVersion, nil)
+    end },
+
     { "welcome once, on the first login only", function(w, t)
         local me = w:login("me", "Monra")
         w:advance(5)

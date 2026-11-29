@@ -7,6 +7,7 @@ local L, Theme, W = ns.L, ns.Theme, ns.W
 local MIN_W, MAX_W = 440, 760
 local MIN_SCALE, MAX_SCALE = 0.7, 1.5
 local ROW_FULL, ROW_SHORT = 40, 30 -- short rows still fit the level under the status dot
+local ATTUNE_SIZE = 16 -- raid attunement icons at the right end of a row
 local MAX_ROWS = 10 -- more people scroll with the mouse wheel
 local DEFAULT_POS = { point = "CENTER", relPoint = "CENTER", x = 0, y = 80 }
 ns.WINDOW_DEFAULT_POS = DEFAULT_POS -- the movers reset to this too
@@ -91,7 +92,7 @@ local STATUS_COLOR = {
     online = "ff4dff4d", silent = "ff8cbf8c", afk = "ffff9933", dnd = "ffff5555", offline = "ff8c8c8c",
     unknown = "ff8c8c8c",
 }
-local C_GOLD, C_XP, C_GUILD, C_ILVL = "ffffd100", "ffb48cff", "ff40ff40", "ff66ccff"
+local C_GOLD, C_XP, C_GUILD, C_ILVL, C_ATTUNE = "ffffd100", "ffb48cff", "ff40ff40", "ff66ccff", "ffcc8cff"
 local C_PROFS, C_VERSION, C_ZONE, C_GROUP, C_HINT = "ffe0c080", "ff9d9d9d", "ffffe680", "ff88bbff", "ff80ccff"
 
 local function Paint(color, text) return "|c" .. color .. text .. "|r" end
@@ -122,6 +123,14 @@ local function TooltipLines(r)
         if ch.guild then pair(L("tt_guild"), Paint(C_GUILD, "<" .. ch.guild .. ">")) end
         if ch.ilvl then pair(L("tt_ilvl"), Paint(C_ILVL, tostring(ch.ilvl))) end
         if ch.profs then pair(L("tt_profs"), Paint(C_PROFS, ch.profs)) end
+        local raids = ns.AttuneRaids(ch.attunes)
+        if #raids > 0 then
+            local names = {}
+            for _, raid in ipairs(raids) do
+                names[#names + 1] = "|T" .. raid.icon .. ":14:14:0:0:64:64:5:59:5:59|t " .. L(raid.name)
+            end
+            pair(L("tt_attune"), Paint(C_ATTUNE, table.concat(names, ", ")))
+        end
         if ch.version then pair(L("tt_version"), Paint(C_VERSION, ch.version)) end
         if ns.IsPresent(r.status) or r.status == "silent" then
             local where = Where(ch)
@@ -275,9 +284,20 @@ local function MakeRow(i)
     row.name = W.Text(row, 13, "GameFontNormal")
     row.name:SetPoint("LEFT", line1, "LEFT", 68, 0)
     row.name:SetJustifyH("LEFT")
+    -- right end of line 1: the item level, then one small icon per raid attunement (placed in UpdateList)
+    row.attune = {}
+    for k = 1, ns.ATTUNE_MAX do
+        local tex = row:CreateTexture(nil, "ARTWORK")
+        tex:SetSize(ATTUNE_SIZE, ATTUNE_SIZE)
+        tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        tex:Hide()
+        row.attune[k] = tex
+    end
+    row.ilvl = W.Text(row, 11)
+    row.ilvl:SetJustifyH("RIGHT")
     row.char = W.Text(row, 12)
     row.char:SetPoint("LEFT", row.name, "RIGHT", 10, 0)
-    row.char:SetPoint("RIGHT", line1, "RIGHT", -8, 0)
+    row.char:SetPoint("RIGHT", row.ilvl, "LEFT", -8, 0)
     row.char:SetJustifyH("LEFT")
     row.char:SetWordWrap(false)
     row.detail = W.Text(row, 11, "GameFontDisableSmall")
@@ -311,6 +331,30 @@ local function LayoutRow(row, rowH)
     local size = full and 32 or 24
     row.class:SetSize(size, size)
     row.detail:SetShown(full)
+end
+
+-- Item level and attunement icons at the right end of line 1; the character text ends where they start.
+local function PaintGear(row, ch, present)
+    local raids = ns.AttuneRaids(ch and ch.attunes)
+    local x = -8
+    for k = ns.ATTUNE_MAX, 1, -1 do
+        local tex = row.attune[k]
+        local raid = raids[k - (ns.ATTUNE_MAX - #raids)]
+        if raid then
+            tex:SetTexture(raid.icon)
+            tex:SetDesaturated(not present)
+            tex:ClearAllPoints()
+            tex:SetPoint("RIGHT", row.line1, "RIGHT", x, 0)
+            tex:Show()
+            x = x - ATTUNE_SIZE - 2
+        else
+            tex:Hide()
+        end
+    end
+    row.ilvl:ClearAllPoints()
+    row.ilvl:SetPoint("RIGHT", row.line1, "RIGHT", #raids > 0 and x - 4 or x, 0)
+    row.ilvl:SetText(ch and ch.ilvl and L("row_ilvl", ch.ilvl) or "")
+    if present then row.ilvl:SetTextColor(0.4, 0.8, 1) else row.ilvl:SetTextColor(0.55, 0.55, 0.55) end
 end
 
 local function VisibleRows()
@@ -352,6 +396,7 @@ local function UpdateList()
         row.class:SetDesaturated(not present)
         row.name:SetText(r.name)
         row.name:SetTextColor(cr, cg, cb)
+        PaintGear(row, r.char, present)
         row.char:SetText(r.char and CharLine(r, not present) or "")
         row.detail:SetText(DetailText(r))
         row:Show()
@@ -633,12 +678,13 @@ local function DemoRows()
             zone = "Stranglethorn Vale", subzone = "Booty Bay", inst = "p", group = "P3", guild = "Nocne Wilki", ilvl = 37,
             profs = "Alchemia 150, Zielarstwo 175", version = ns.VERSION }, "tylko na chwilę"),
         row("d2", "Kasia", "afk", { key = "d2", name = "Mrozna", class = "MAGE", raceID = 7, level = 60,
-            zone = "Ironforge", subzone = "The Commons" }),
+            zone = "Ironforge", subzone = "The Commons", ilvl = 66, attunes = "MOBN" }),
         row("d3", "Tomek", "dnd", { key = "d3", name = "Grubytom", class = "WARRIOR", raceID = 3, level = 57,
-            zone = "Blackrock Mountain", inst = "r", group = "R32" }),
+            zone = "Blackrock Mountain", inst = "r", group = "R32", ilvl = 52, attunes = "M" }),
         row("d4", "Ania", "offline", { key = "d4", name = "Leafy", class = "DRUID", raceID = 4, level = 31 }, nil,
             now - 7200, "Ashenvale"),
-        row("d5", "Michał", "offline", { key = "d5", name = "Holymike", class = "PRIEST", raceID = 1, level = 60 }, nil,
+        row("d5", "Michał", "offline", { key = "d5", name = "Holymike", class = "PRIEST", raceID = 1, level = 60,
+            ilvl = 61, attunes = "MO" }, nil,
             now - 3 * 86400, "Stormwind City"),
     }
 end

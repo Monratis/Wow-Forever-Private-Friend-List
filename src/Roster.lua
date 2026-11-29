@@ -1,6 +1,6 @@
 -- Private Friends List: the private list (people and their characters) and what we know about each one right now.
 -- A "person" is one friend; they can have many characters. Saved: db.people[personKey] = { nick, label, id, muted,
--- note, chars = { [charKey] = { name, class, raceID, level, guild, ilvl, profs } }, lastSeen, lastChar, lastZone }.
+-- note, chars = { [charKey] = { name, class, raceID, level, guild, ilvl, profs, attunes } }, lastSeen, lastChar, lastZone }.
 -- The live state of every character (online / offline / zone ...) is only kept for this session.
 local _, ns = ...
 
@@ -95,7 +95,7 @@ local function CharInfo(p, ckey)
     local info, c = p.chars[ckey] or {}, live[ckey] or {}
     return {
         key = ckey, name = info.name or ckey, class = info.class, raceID = info.raceID, level = info.level,
-        guild = info.guild, ilvl = info.ilvl, profs = info.profs, xp = c.xp, zone = c.zone, subzone = c.subzone,
+        guild = info.guild, ilvl = info.ilvl, profs = info.profs, attunes = info.attunes, xp = c.xp, zone = c.zone, subzone = c.subzone,
         inst = c.inst, group = c.group, dead = c.flags and c.flags:find("X", 1, true) ~= nil,
         status = c.status or "unknown", version = c.version,
     }
@@ -313,6 +313,7 @@ local function OnDetails(senderFull, d)
     info.class = d.class or info.class
     info.raceID = d.raceID or info.raceID
     info.guild, info.ilvl, info.profs = d.guild, d.ilvl, d.profs
+    info.attunes = d.attunes ~= "" and d.attunes or nil
     LiveOf(ckey).gotDetails = true
     p.note = d.note or ""
     Refresh(pkey)
