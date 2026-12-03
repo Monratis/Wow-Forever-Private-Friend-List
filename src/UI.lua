@@ -239,6 +239,8 @@ local function CreateMenu()
         end
     end)
     menu:SetScript("OnHide", function()
+        menu.label:ClearFocus()
+        menu.pkey = nil
         menu.remove.armed = false
         menu.remove:SetText(L("menu_remove"))
     end)
@@ -249,6 +251,7 @@ local function OpenMenu(row)
     local r = row.data
     if not r or r.demo then return end
     if not menu then CreateMenu() end
+    menu.label:ClearFocus()
     menu.pkey = r.key
     menu.title:SetText(r.name)
     menu.label:SetText(r.person.label or "")
@@ -327,6 +330,7 @@ local function LayoutRow(row, rowH)
     local full = rowH == ROW_FULL
     row:SetHeight(rowH)
     row.line1:SetHeight(full and 24 or rowH)
+    row.icon:ClearAllPoints()
     row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", 10, full and -6 or -3)
     local size = full and 32 or 24
     row.class:SetSize(size, size)
@@ -372,7 +376,7 @@ local function UpdateList()
     local rowH = ns.db.showDetails and ROW_FULL or ROW_SHORT
     local maxRows = MAX_ROWS
     if win.docked and win.dockHeight then
-        maxRows = math.max(2, math.floor((win.dockHeight - 122) / rowH)) -- glued: as tall as the Blizzard window
+        maxRows = math.max(2, math.floor((win.dockHeight - 122) / rowH)) -- glued: never taller than the Blizzard window
     end
     local visible = math.min(#data, maxRows)
     offset = math.max(0, math.min(offset, #data - visible))
@@ -406,7 +410,7 @@ local function UpdateList()
         rows[i].data = nil
     end
     win.empty:SetShown(#data == 0)
-    local listH = math.max(visible, 2) * rowH
+    local listH = (#data == 0 and 2 or visible) * rowH
     win.list:SetHeight(listH)
     return listH
 end
@@ -417,10 +421,10 @@ local function UpdateUI()
     local n, total = ns.CountOnline()
     win.count:SetText(n .. "/" .. total .. (ns.demoRows and ("  |cffff9933" .. L("demo_tag") .. "|r") or ""))
     if win.tab == "settings" then
-        win:SetHeight(math.max(win.settings:GetHeight() + 50, win.docked and win.dockHeight or 0))
+        win:SetHeight(win.settings:GetHeight() + 50)
     else
         local listH = UpdateList()
-        win:SetHeight(win.docked and win.dockHeight or (listH + 122))
+        win:SetHeight(listH + 122)
     end
 end
 
@@ -501,6 +505,9 @@ local function CreateListPage()
         ns.SetMyNote(self:GetText())
         self:ClearFocus()
     end)
+    win.noteBox:SetScript("OnEditFocusLost", function(self)
+        ns.SetMyNote(self:GetText())
+    end)
     win.noteBox:SetScript("OnEscapePressed", function(self)
         self:SetText(ns.db.me.note)
         self:ClearFocus()
@@ -537,14 +544,21 @@ ns.CloseOnEscape = CloseOnEscape
 local function SetWindowScale(scale)
     scale = math.max(MIN_SCALE, math.min(MAX_SCALE, math.floor(scale * 20 + 0.5) / 20))
     ns.db.scale = scale
-    if win then win:SetScale(scale) end
+    if win then
+        win:SetScale(scale)
+        if win.docked and ns.RedockWindow then
+            ns.RedockWindow()
+            UpdateUI()
+        end
+    end
 end
 
 -- Mouse wheel over the window: Ctrl = window size (like the roll window in Who Won That), otherwise scroll the list.
 local function WindowWheel(delta)
     if IsControlKeyDown and IsControlKeyDown() then
         SetWindowScale((ns.db.scale or 1) + (delta > 0 and 0.05 or -0.05))
-    else
+    elseif win.tab == "list" then
+        if menu then menu:Hide() end
         offset = offset - delta
         UpdateUI()
     end
@@ -563,6 +577,7 @@ local function BuildGrip()
         win:StopMovingOrSizing()
         ns.db.width = math.floor(math.max(MIN_W, math.min(MAX_W, win:GetWidth())) + 0.5)
         win:SetWidth(ns.db.width)
+        if win.docked and ns.RedockWindow then ns.RedockWindow() end
         UpdateUI()
     end)
     W.Tooltip(grip, L("opt_scale"), L("tip_resize"))

@@ -99,12 +99,14 @@ local UPDATE_COLOR = "|cffff9933"
 -- remind us too (until we update), even when nobody with it is online.
 local function CheckVersion(full, version)
     if type(version) ~= "string" or version == "" then return end
+    version = Field(version, 16)
+    if version == "" then return end
     local ckey = CharKey(full)
     if ckey and ns.IsListedChar(ckey) then ns.LiveOf(ckey).version = version end
     if ns.CompareVersions(version, ns.VERSION) <= 0 then return end
     local db = ns.db
     if db and (not db.newestVersion or ns.CompareVersions(version, db.newestVersion) > 0) then
-        db.newestVersion = Field(version, 16)
+        db.newestVersion = version
     end
     if not newerNoticed then
         newerNoticed = true
@@ -178,6 +180,13 @@ local function IsThrottleResult(result)
     return type(result) == "number" and enum ~= nil and result == enum.AddonMessageThrottle
 end
 
+local function IsLockdownResult(result)
+    local enum = Enum and Enum.SendAddonMessageResult
+    return type(result) == "number" and enum ~= nil
+        and ((enum.AddOnMessageLockdown ~= nil and result == enum.AddOnMessageLockdown)
+            or (enum.AddonMessageLockdown ~= nil and result == enum.AddonMessageLockdown))
+end
+
 local function WaitForAnswer(ckey)
     local c = ns.LiveOf(ckey)
     if c.pendingSince then return end
@@ -186,7 +195,9 @@ local function WaitForAnswer(ckey)
     After(ANSWER_WAIT, function()
         if c.pendingSince == mark then
             c.pendingSince = nil
-            ns.OnNoAnswer(ckey)
+            if not Locked() then
+                ns.OnNoAnswer(ckey)
+            end
         end
     end)
 end
@@ -211,6 +222,11 @@ Pump = function()
         After(3, Pump)
         return
     end
+    if ok and IsLockdownResult(result) then
+        table.insert(queue, 1, item)
+        After(5, Pump)
+        return
+    end
     if ok and IsOfflineResult(result) then
         ns.MarkOffline(ckey)
     elseif ok and item.want then
@@ -226,6 +242,7 @@ local function Send(target, kind, text, want)
     if not ckey or ckey == CharKey(ns.MyFullName()) then return end
     for _, item in ipairs(queue) do
         if item.kind == kind and CharKey(item.target) == ckey then
+            item.target = ns.BetterName(item.target, target)
             item.want = item.want or want
             if kind == "S" then
                 item.text = function() return MyState(item.want) end
@@ -259,14 +276,19 @@ local function SendStateTo(list, want)
     end
 end
 
-local statePending, detailsPending = false, false
+local stateDue, stateToken, detailsPending = nil, 0, false
 -- Our state changed (AFK, zone, level, group ...): tell everyone we see online, once things settle; nothing is sent
--- when the result is the same as last time.
+-- when the result is the same as last time. An urgent short delay supersedes a longer pending one.
 local function BroadcastSoon(delay)
-    if statePending then return end
-    statePending = true
-    After(delay or 2, function()
-        statePending = false
+    delay = delay or 2
+    local due = GetTime() + delay
+    if stateDue and stateDue <= due then return end
+    stateDue = due
+    stateToken = stateToken + 1
+    local token = stateToken
+    After(delay, function()
+        if stateToken ~= token then return end
+        stateDue = nil
         local core = StateCore()
         if core == lastStateCore then return end
         lastStateCore = core
@@ -289,7 +311,10 @@ local function BroadcastDetailsSoon()
 end
 
 local function CheckEveryone()
-    lastStateCore, lastDetails = StateCore(), MyDetails()
+    stateDue = nil
+    stateToken = stateToken + 1
+    lastStateCore = StateCore()
+    if not detailsPending then lastDetails = MyDetails() end
     SendStateTo(ns.AllChars(), true)
     ns.ResendInvites()
 end
@@ -331,11 +356,11 @@ local function OnAddonMessage(prefix, text, channel, sender)
     local f = Split(text)
     local kind, id = f[1], f[3]
     if kind == "S" then
-        CheckVersion(full, f[14])
         local state = { id = id, nick = f[4], class = Blank(f[5]), level = tonumber(f[6]), xp = tonumber(f[7]),
             flags = f[8] or "", zone = Blank(f[9]), subzone = Blank(f[10]), inst = Blank(f[11]), group = Blank(f[12]) }
         local pkey, needDetails = ns.OnState(full, state)
         if not pkey then return end -- not on our list: no answer
+        CheckVersion(full, f[14])
         if f[13] == "1" then
             Send(full, "S", nil, false)
         end
@@ -356,11 +381,14 @@ local function OnAddonMessage(prefix, text, channel, sender)
     elseif kind == "Q" then
         ns.OnProbe(full, id)
     elseif kind == "Y" then
-        ns.OnProbeReply(full)
-        CheckVersion(full, f[5])
+        if ns.OnProbeReply(full, id) then
+            CheckVersion(full, f[5])
+        end
     elseif kind == "I" then
         ns.OnInvite(full, id, f[4] or "")
-        CheckVersion(full, f[5])
+        if ns.IsListedChar(CharKey(full)) then
+            CheckVersion(full, f[5])
+        end
     end
 end
 

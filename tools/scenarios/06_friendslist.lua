@@ -82,7 +82,7 @@ return {
         children(me, env.SocialUIFrame.FriendsList, "OnShow")
         t.ok(win:IsShown(), "opened with the Social UI")
         t.ok(win.docked, "glued to it")
-        t.eq(win:GetHeight(), 500)
+        t.ok(win:GetHeight() < 500, "empty list takes only the space it needs, got " .. tostring(win:GetHeight()))
         env.SocialUIFrame:Hide()
         children(me, env.SocialUIFrame.FriendsList, "OnHide")
         t.ok(not win:IsShown(), "closed with it")
@@ -111,23 +111,31 @@ return {
         t.eq(pl.ns.L("tab_list"), "Lista")
     end },
 
-    { "glued: as tall as the Blizzard window, on its left when the right side has no room", function(w, t)
+    { "glued: shrinks to its rows, caps at the Blizzard window, flips left when needed", function(w, t)
         local me = w:login("me", "Monra", { setup = function(env, client)
             blizzardFriends(env, client)
             env.FriendsFrame._h, env.FriendsFrame._right = 430, 700
             env.UIParent._right = 1920
         end })
-        for i = 1, 30 do me.env.PrivateFriendsListDB.people["p" .. i] = { nick = "P" .. i, chars = {} } end
         local win = me.env.PrivateFriendsListFrame
+        -- 1 friend: only 1 row + chrome (162 px), not the full 430 px
+        me.env.PrivateFriendsListDB.people["p1"] = { nick = "P1", chars = {} }
+        me.ns.RosterRebuild()
         openO(me)
         t.eq(win.dockSide, "right")
-        t.eq(win:GetHeight(), 430, "same height as the Blizzard window, the list scrolls")
+        t.eq(win:GetHeight(), 162, "1 friend takes only 1 row")
+        closeO(me)
+        -- 30 friends: capped within the Blizzard window height and scrolls
+        for i = 2, 30 do me.env.PrivateFriendsListDB.people["p" .. i] = { nick = "P" .. i, chars = {} } end
+        me.ns.RosterRebuild()
+        openO(me)
+        t.ok(win:GetHeight() <= 430 and win:GetHeight() >= 400, "capped within Blizzard window, got " .. win:GetHeight())
         closeO(me)
         me.env.FriendsFrame._right = 1800
         openO(me)
         t.eq(win.dockSide, "left", "no room on the right")
         closeO(me)
-        t.ok(win:GetHeight() ~= 430 or not win.docked, "own size again")
+        t.ok(not win.docked, "undocked again")
     end },
 
     { "glued window cannot be dragged away", function(w, t)

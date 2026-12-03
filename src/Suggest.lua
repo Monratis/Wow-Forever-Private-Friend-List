@@ -70,13 +70,13 @@ local function Candidates()
             local unit = raid and ("raid" .. i) or ("party" .. i)
             local full = ns.UnitFullName(unit)
             local _, class = SafeCall(UnitClass, unit)
-            if full then add(full, "group", nil, true, class) end
+            if full then add(full, "group", nil, true, Plain(class) and class or nil) end
         end
     end
     if IsInGuild and SafeCall(IsInGuild) and GetGuildRosterInfo then
         for i = 1, SafeCall(GetNumGuildMembers) or 0 do
             local name, _, _, _, _, _, _, _, online, _, class = SafeCall(GetGuildRosterInfo, i)
-            add(name, "guild", nil, online, class)
+            add(name, "guild", nil, not ns.IsSecret(online) and online, Plain(class) and class or nil)
         end
     end
     for _, name in ipairs(type(ns.db.recent) == "table" and ns.db.recent or {}) do
@@ -222,6 +222,7 @@ local function Attach(box, onPick)
     box:HookScript("OnEditFocusLost", function()
         ns.After(0.2, function() if not box:HasFocus() then list:Hide() end end) -- let a click on a row land first
     end)
+    box:HookScript("OnHide", function() list:Hide() end)
     if box.SetAltArrowKeyMode then box:SetAltArrowKeyMode(false) end
     box:SetScript("OnArrowPressed", function(_, key)
         local n = math.min(#(list.matches or {}), MAX_SHOWN)

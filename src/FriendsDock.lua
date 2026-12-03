@@ -35,7 +35,7 @@ end
 
 local function Undock(win)
     if win.docked then
-        win.docked, win.dockHeight, win.dockSide = false, nil, nil
+        win.docked, win.dockHeight, win.dockSide, win.dockAnchor = false, nil, nil, nil
         ns.PlaceWindow()
     end
 end
@@ -45,31 +45,39 @@ end
 -- window's height and at most 150 px out.
 local function Overhang(anchor, side)
     local aL, aR, aT, aB = anchor:GetLeft(), anchor:GetRight(), anchor:GetTop(), anchor:GetBottom()
-    if not (aL and aR and aT and aB) then return 0 end
+    if not (aL and aR and aT and aB) or ns.IsSecret(aL) or ns.IsSecret(aR) or ns.IsSecret(aT) or ns.IsSecret(aB) then
+        return 0
+    end
     local extra = 0
+    local function checkChild(child, depth, scan)
+        if not (child.IsShown and child:IsShown()) then return end
+        local l, r, t, b = child:GetLeft(), child:GetRight(), child:GetTop(), child:GetBottom()
+        if l and r and t and b and not (ns.IsSecret(l) or ns.IsSecret(r) or ns.IsSecret(t) or ns.IsSecret(b))
+            and t <= aT + 4 and b >= aB - 4 then
+            local over = side == "right" and (r - aR) or (aL - l)
+            if over > extra and over < 150 then extra = over end
+        end
+        scan(child, depth + 1)
+    end
     local function scan(frame, depth)
         if depth > 2 or not frame.GetChildren then return end
-        for _, child in ipairs({ frame:GetChildren() }) do
-            if child.IsShown and child:IsShown() then
-                local l, r, t, b = child:GetLeft(), child:GetRight(), child:GetTop(), child:GetBottom()
-                if l and r and t and b and t <= aT + 4 and b >= aB - 4 then
-                    local over = side == "right" and (r - aR) or (aL - l)
-                    if over > extra and over < 150 then extra = over end
-                end
-                scan(child, depth + 1)
-            end
+        local ok, children = pcall(function() return { frame:GetChildren() } end)
+        if not ok or type(children) ~= "table" then return end
+        for _, child in ipairs(children) do
+            pcall(checkChild, child, depth, scan)
         end
     end
     pcall(scan, anchor, 1)
     return extra
 end
 
--- Glues our window to the Blizzard one: same top, same height, on its right (past any of its buttons sticking out)
--- - or on its left when the right side has no room, so it never runs off the screen.
+-- Glues our window to the Blizzard one: same top, capped at its height, on its right (past any of its buttons
+-- sticking out) - or on its left when the right side has no room, so it never runs off the screen.
 local function Dock(win, anchor)
     local aScale = anchor:GetEffectiveScale() or 1
     local wScale = win:GetEffectiveScale() or 1
     win.docked = true
+    win.dockAnchor = anchor
     win.dockHeight = (anchor:GetHeight() or 0) * aScale / wScale
     if win.dockHeight < 200 then win.dockHeight = nil end -- not a real window size (still loading): size by the list
     local right = anchor:GetRight()
@@ -84,6 +92,13 @@ local function Dock(win, anchor)
     else
         win:SetPoint("TOPRIGHT", anchor, "TOPLEFT", -(Overhang(anchor, "left") + GAP) * aScale / wScale, 0)
         win.dockSide = "left"
+    end
+end
+
+local function RedockWindow()
+    local win = ns.EnsureWindow()
+    if win.docked and win.dockAnchor and not win.moverOwned then
+        Dock(win, win.dockAnchor)
     end
 end
 
@@ -152,3 +167,4 @@ end
 
 ns.WatchFriendsList = Watch
 ns.WatchedFriendsLists = WatchedKinds
+ns.RedockWindow = RedockWindow

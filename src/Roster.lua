@@ -183,6 +183,7 @@ local function Merge(keepKey, dropKey)
     end
     keep.label = keep.label or drop.label
     keep.muted = keep.muted or drop.muted
+    keep.note = keep.note or drop.note
     if (drop.lastSeen or 0) > (keep.lastSeen or 0) then
         keep.lastSeen, keep.lastChar, keep.lastZone = drop.lastSeen, drop.lastChar, drop.lastZone
     end
@@ -289,11 +290,11 @@ local function OnState(senderFull, s)
     c.seenAt = GetTime()
     c.leaveToken = nil
     c.pendingSince, c.missed = nil, 0
-    -- one account plays one character at a time: a character that said bye is gone as soon as an alt says hello
+    -- one account plays one character at a time: any other character of this person is offline now
     for other in pairs(p.chars) do
         local oc = live[other]
-        if other ~= ckey and oc and oc.status == "leaving" then
-            oc.status, oc.leaveToken = "offline", nil
+        if other ~= ckey and oc and oc.status ~= "offline" then
+            oc.status, oc.leaveToken, oc.pendingSince = "offline", nil, nil
         end
     end
     p.lastSeen, p.lastChar, p.lastZone = time(), ckey, s.zone
@@ -319,10 +320,11 @@ local function OnDetails(senderFull, d)
     Refresh(pkey)
 end
 
-local function MarkOffline(ckey)
+local function MarkOffline(ckey, fromLeave)
     local pkey = ckey and charIndex[ckey]
     if not pkey then return end
     local c = LiveOf(ckey)
+    if c.status == "leaving" and not fromLeave then return end
     if c.status ~= "offline" then
         local p = People()[pkey]
         if c.status == "online" or c.status == "leaving" or c.status == "silent" then
@@ -342,7 +344,7 @@ local function OnBye(senderFull)
     c.status, c.leaveToken = "leaving", token
     ns.After(LEAVE_GRACE, function()
         if c.leaveToken == token then
-            MarkOffline(ckey)
+            MarkOffline(ckey, true)
         end
     end)
 end
@@ -376,8 +378,8 @@ end
 local function PresentChars()
     local out = {}
     for pkey, p in pairs(People()) do
-        local status, ckey = PersonState(pkey)
-        if ckey and (IsPresent(status) or status == "silent") then
+        local status, ckey, c = PersonState(pkey)
+        if ckey and (IsPresent(status) or status == "silent") and c and c.status ~= "leaving" then
             out[#out + 1] = { ckey, p.chars[ckey].name or ckey }
         end
     end
