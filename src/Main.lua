@@ -11,6 +11,8 @@ local function SetMyNote(text)
     text = Clean(text, 80)
     if text == ns.db.me.note then return end
     ns.db.me.note = text
+    local win = _G.PrivateFriendsListFrame
+    if win and win.noteBox and not win.noteBox:HasFocus() then win.noteBox:SetText(text) end
     ns.Print(text == "" and L("note_cleared") or L("note_set", text))
     ns.BroadcastDetailsSoon()
 end
@@ -112,6 +114,10 @@ local function OnEvent(self, event, ...)
             ns.WatchFriendsList() -- a Blizzard friend list may load on demand (Social UI / FriendsFrame)
         end
     elseif event == "PLAYER_LOGIN" then
+        if ns.db.me.nick == "?" then
+            local me = ns.MyFullName()
+            if me then ns.db.me.nick = ns.DisplayName(me) end
+        end
         ns.RegisterPanel()
         ns.SetupMinimap()
         ns.RegisterMovers() -- after every addon has loaded, so the UI suites' mover screens exist

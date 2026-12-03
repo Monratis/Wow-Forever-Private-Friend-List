@@ -94,6 +94,7 @@ local function Layout()
 end
 
 local function Release(t)
+    if UIFrameFadeRemoveFrame then pcall(UIFrameFadeRemoveFrame, t) end
     for i, x in ipairs(toasts) do
         if x == t then
             table.remove(toasts, i)

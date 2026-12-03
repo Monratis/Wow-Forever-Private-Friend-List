@@ -16,6 +16,7 @@ local ROW_H = 36
 local PICKER_W = 330
 
 local hasAddon = {} -- charKey -> true once that character answered "yes, I have it"
+local probed = {} -- charKey -> true once we sent a Q probe
 local ignored = {} -- charKey -> true: invitations from it are not shown again this session
 local picker
 
@@ -65,7 +66,7 @@ local function CharacterOf(g)
     if not name then return nil end
     if ns.Regional() then return FullName(name) end
     local myRealmID = GetRealmID and GetRealmID()
-    if g.realmID and myRealmID and g.realmID == myRealmID then return name end
+    if g.realmID and not ns.IsSecret(g.realmID) and myRealmID and g.realmID == myRealmID then return name end
     local realm = Plain(g.realmDisplayName) or Plain(g.realmName)
     if not realm or realm:find("^CAMWOW") or (GetRealmName and realm == GetRealmName()) then return name end
     return name .. "-" .. realm:gsub("[%s]", "")
@@ -124,22 +125,25 @@ local function BlizzardFriends()
                     if Readable(g) then games[#games + 1] = g end
                 end
                 if #games == 0 and Readable(account.gameAccountInfo) then games[1] = account.gameAccountInfo end
-                local seen = {}
-                for _, g in ipairs(games) do seen[#seen + 1] = describe(g) end
+                local desc = {}
+                for _, g in ipairs(games) do desc[#desc + 1] = describe(g) end
                 note(i, string.format("#%d games=%d info=%s | %s", i, n, account.gameAccountInfo and "yes" or "no",
-                    table.concat(seen, " || ")))
+                    table.concat(desc, " || ")))
                 local counted = false
                 for _, g in ipairs(games) do
-                    if g and g.isOnline then
+                    local online = g and not ns.IsSecret(g.isOnline) and g.isOnline == true
+                    if online then
                         if not counted then scan.online, counted = scan.online + 1, true end
-                        if g.clientProgram == (BNET_CLIENT_WOW or "WoW") then
+                        local prog = Plain(g.clientProgram)
+                        if prog == (BNET_CLIENT_WOW or "WoW") then
                             scan.wow = scan.wow + 1
                             -- only this game: retail or another Classic is "in WoW" too, but out of whisper reach
                             -- WOW_PROJECT_ID may be the engine's (1 = retail): retail players must not count
-                            local sameGame = g.wowProjectID == nil or g.wowProjectID == FOREVER_PROJECT_ID
-                                or g.wowProjectID == FOREVER_PROJECT_ID
-                                or (WOW_PROJECT_ID ~= nil and WOW_PROJECT_ID ~= 1 and g.wowProjectID == WOW_PROJECT_ID)
-                            local char = sameGame and g.isInCurrentRegion ~= false and CharacterOf(g)
+                            local proj = not ns.IsSecret(g.wowProjectID) and g.wowProjectID or nil
+                            local sameGame = proj == nil or proj == FOREVER_PROJECT_ID
+                                or (WOW_PROJECT_ID ~= nil and WOW_PROJECT_ID ~= 1 and proj == WOW_PROJECT_ID)
+                            local inRegion = ns.IsSecret(g.isInCurrentRegion) or g.isInCurrentRegion ~= false
+                            local char = sameGame and inRegion and CharacterOf(g)
                             if char then
                                 add(char, who, true, true, ClassToken(Plain(g.className)), {
                                     level = num(g.characterLevel), zone = Plain(g.areaName),
@@ -224,12 +228,14 @@ local function OnProbe(full, id)
     end
 end
 
-local function OnProbeReply(full)
+local function OnProbeReply(full, id)
     local ckey = CharKey(full)
-    if ckey then
-        hasAddon[ckey] = true
-        UpdatePicker()
-    end
+    if not ckey then return false end
+    if not probed[ckey] and not Trusted(ckey, id) then return false end
+    probed[ckey] = nil
+    hasAddon[ckey] = true
+    UpdatePicker()
+    return true
 end
 
 local popupQueue = {}
@@ -250,7 +256,10 @@ ShowNextInvite = function()
             button1 = L("accept"),
             button2 = L("ignore"),
             OnAccept = function(_, data) AcceptInvite(data) end,
-            OnCancel = function(_, data) ignored[CharKey(data)] = true end,
+            OnCancel = function(_, data)
+                local ckey = CharKey(data)
+                if ckey then ignored[ckey] = true end
+            end,
             OnHide = function()
                 table.remove(popupQueue, 1)
                 ns.After(0.5, ShowNextInvite)
@@ -265,7 +274,8 @@ ShowNextInvite = function()
     if dialog then
         dialog.data = nextOne.full
     else
-        table.remove(popupQueue, 1) -- the game refused the pop-up (e.g. too many open): try the next one later
+        nextOne.tries = (nextOne.tries or 0) + 1
+        if nextOne.tries >= 5 then table.remove(popupQueue, 1) end -- another pop-up is blocking: retry a few times first
         ns.After(5, ShowNextInvite)
     end
 end
@@ -357,10 +367,12 @@ local function CreatePicker(anchor)
     picker.empty:SetJustifyH("LEFT")
     picker.empty:SetText(L("pick_none"))
     picker:Hide() -- new frames start shown; the toggle below opens it
+    anchor:HookScript("OnHide", function() if picker then picker:Hide() end end)
     picker:SetScript("OnShow", function() ns.Guard("Friends list", function()
         -- ask everyone shown whether they have the addon (answers tick the rows as they come in)
         for _, f in ipairs(BlizzardFriends()) do
             if f.online and not ns.IsListedChar(f.key) and not hasAddon[f.key] then
+                probed[f.key] = true
                 ns.SendHeader(f.full, "Q")
             end
         end
@@ -412,10 +424,30 @@ UpdatePicker = function()
     picker:SetHeight(30 + hintH + 6 + math.max(shownRows, 1) * ROW_H + 10)
 end
 
+local function PlacePicker(anchor)
+    if not (picker and anchor) then return end
+    picker:ClearAllPoints()
+    local right, screen = anchor:GetRight(), UIParent and UIParent:GetRight()
+    local aScale = anchor.GetEffectiveScale and anchor:GetEffectiveScale() or 1
+    local uScale = UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale() or 1
+    local roomRight = anchor == UIParent or not (right and screen)
+        or (right * aScale + (PICKER_W + 4) * aScale <= screen * uScale)
+    if roomRight then
+        picker:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 4, 0)
+    else
+        picker:SetPoint("TOPRIGHT", anchor, "TOPLEFT", -4, 0)
+    end
+end
+
 local function TogglePicker(anchor)
     ns.Guard("Friends button", function()
         if not picker then CreatePicker(anchor) end
-        if picker:IsShown() then picker:Hide() else picker:Show() end
+        if picker:IsShown() then
+            picker:Hide()
+        else
+            PlacePicker(anchor)
+            picker:Show()
+        end
     end)
 end
 
@@ -423,7 +455,7 @@ end
 local function ResendInvites()
     local now = time()
     for pkey, p in pairs(ns.db.people) do
-        if p.invitePending and now - (p.inviteSentAt or 0) >= INVITE_RETRY and ns.PersonState(pkey) ~= "online" then
+        if p.invitePending and now - (p.inviteSentAt or 0) >= INVITE_RETRY and not ns.IsPresent(ns.PersonState(pkey)) then
             SendInvites(p)
         end
     end

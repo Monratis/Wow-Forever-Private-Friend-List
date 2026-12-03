@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.3.1.6
+
+- Docked window (opened with O): now sizes only to fit the visible friends (and Settings tab), up to the Blizzard
+  friend list's height instead of stretching with empty space; 1 friend takes 1 row.
+- Network & presence fixes:
+  - Heartbeat no longer marks a friend offline during their `/reload` grace period, and no longer pings characters in
+    the `leaving` state.
+  - Switching to an alt after a crash/disconnect now marks the previous character offline so the friend does not stay
+    stuck online on the old character.
+  - Re-queues messages when `SendAddonMessage` returns `AddOnMessageLockdown`, and avoids false silent marks while in
+    chat lockdown.
+  - Urgent state broadcasts (AFK, DND, level, death) no longer wait behind a pending 10s subzone delay, and login
+    checks no longer swallow pending detail broadcasts.
+  - Strangers cannot trigger update notices via spoofed `S`, `Y`, or `I` messages; `Y` probe replies are validated.
+- UI & stability fixes:
+  - Pooled toast frames cancel any active `UIFrameFadeOut` before reuse.
+  - My note and display nick boxes save when losing focus (not only on Enter), and `/pfl note` updates an open window.
+  - Picker flips left when near the right screen edge and hides when the main window closes; right-click menu clears
+    focus cleanly and closes when scrolling.
+  - Secret fields in Battle.net game accounts or child frames in Blizzard's window no longer break scans or overhang
+    detection.
+
 ## 1.3.1.5
 
 - Item level in every row, next to the character: the average equipped item level of your friend's character.

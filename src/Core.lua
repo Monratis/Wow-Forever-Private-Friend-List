@@ -61,6 +61,7 @@ local function LowerCodepoint(cp)
     if cp >= 65 and cp <= 90 then return cp + 32 end
     if cp >= 0xC0 and cp <= 0xDE and cp ~= 0xD7 then return cp + 32 end
     if cp >= 0x100 and cp <= 0x17F then
+        if cp == 0x178 then return 0xFF end
         -- in these two blocks the capital is the odd code point, everywhere else the even one
         if (cp >= 0x139 and cp <= 0x148) or (cp >= 0x179 and cp <= 0x17E) then
             if cp % 2 == 1 then return cp + 1 end
@@ -68,6 +69,7 @@ local function LowerCodepoint(cp)
             return cp + 1
         end
     end
+    if cp == 0x401 then return 0x451 end
     if cp >= 0x410 and cp <= 0x42F then return cp + 32 end
     return cp
 end
@@ -167,7 +169,7 @@ local function FullName(name, surnameOrRealm)
     if name == "" then return nil end
     if Regional() then
         local first, last = name:match("^(%S+)%s+(%S+)$")
-        if not first then first, last = name:match("^([^%s%-]+)%-([^%s%-]+)$") end
+        if not first then first, last = name:match("^([^%s%-]+)%s*%-%s*([^%s%-]+)$") end
         if first then return JoinSurname(first, last) end
         if surnameOrRealm and surnameOrRealm ~= "" then return JoinSurname(name, Trim(surnameOrRealm)) end
         return name
