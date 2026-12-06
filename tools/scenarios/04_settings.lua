@@ -104,6 +104,21 @@ return {
         t.eq(me:status("Kaelen"), "missing", "second click removes")
     end },
 
+    { "right-click menu: invite to group", function(w, t)
+        local me = friends(w)
+        me.ns.ShowWindow()
+        for _, f in ipairs(me.frames) do
+            if f._kind == "Button" and f.data and f.data.name == "Kaelen" then f:Click("RightButton") end
+        end
+        local invite
+        for _, f in ipairs(me.frames) do
+            if f._kind == "Button" and f._text == "Zaproś do grupy" then invite = f end
+        end
+        t.ok(invite, "menu has an invite button")
+        invite:Click()
+        t.ok(me.invited and me.invited:find("Kaelen"), "invited the online character")
+    end },
+
     { "ElvUI: styled controls and /moveui movers for window and pop-ups", function(w, t)
         local movers = {}
         local me = w:login("me", "Monra", { setup = function(env)

@@ -69,6 +69,7 @@ ns.locales.deDE = {
     menu_label = "Name auf deiner Liste:",
     menu_notify = "Benachrichtigungen zu dieser Person",
     menu_whisper = "Flüstern",
+    menu_invite = "In Gruppe einladen",
     menu_remove = "Entfernen",
     menu_sure = "Sicher?",
     accept = "Hinzufügen",

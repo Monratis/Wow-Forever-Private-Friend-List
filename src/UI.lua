@@ -184,7 +184,7 @@ end
 -- ----- per-person menu (right-click) -----
 local function CreateMenu()
     menu = CreateFrame("Frame", nil, win, "BackdropTemplate")
-    menu:SetSize(220, 150)
+    menu:SetSize(220, 180)
     menu:SetFrameStrata("DIALOG")
     menu:SetClampedToScreen(true)
     menu:EnableMouse(true)
@@ -226,6 +226,18 @@ local function CreateMenu()
         end
         menu:Hide()
     end)
+    menu.invite = W.Button(menu, L("menu_invite"), 202)
+    menu.invite:SetPoint("BOTTOM", 0, 38)
+    menu.invite:SetScript("OnClick", function()
+        local p = ns.db.people[menu.pkey]
+        local status, ckey = ns.PersonState(menu.pkey)
+        if p and ckey and ns.IsPresent(status) then
+            local target = ns.WhisperTarget(p.chars[ckey].name)
+            local invite = (C_PartyInfo and C_PartyInfo.InviteUnit) or InviteUnit
+            if invite then pcall(invite, target) end
+        end
+        menu:Hide()
+    end)
     menu.remove = W.Button(menu, L("menu_remove"), 96)
     menu.remove:SetPoint("BOTTOMRIGHT", -10, 10)
     menu.remove:SetScript("OnClick", function(self)
@@ -257,6 +269,7 @@ local function OpenMenu(row)
     menu.label:SetText(r.person.label or "")
     menu.notify.Refresh()
     menu.whisper:SetEnabled(ns.IsPresent(r.status))
+    menu.invite:SetEnabled(ns.IsPresent(r.status))
     menu:ClearAllPoints()
     menu:SetPoint("TOPLEFT", win, "TOPRIGHT", 4, select(5, row:GetPoint(1)) - 38) -- beside the window, level with the row
     menu:Show()

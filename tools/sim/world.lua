@@ -296,6 +296,7 @@ function World:login(accountName, charName, opts)
     env.Enum = { SendAddonMessageResult = RESULT }
     env.SlashCmdList = {}
     env.ChatFrame_SendTell = function(name) client.tellTarget = name end
+    env.C_PartyInfo = { InviteUnit = function(name) client.invited = name end }
 
     -- Battle.net friends = other accounts (World:befriend); an account that appears offline shows as offline
     local function bnetList()
