@@ -72,6 +72,7 @@ ns.locales.enUS = {
     menu_label = "Name on your list:",
     menu_notify = "Notifications about this person",
     menu_whisper = "Whisper",
+    menu_invite = "Invite to group",
     menu_remove = "Remove",
     menu_sure = "Sure?",
     -- friends and invitations

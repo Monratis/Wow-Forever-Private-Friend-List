@@ -69,6 +69,7 @@ ns.locales.plPL = {
     menu_label = "Nazwa na Twojej liście:",
     menu_notify = "Powiadomienia o tej osobie",
     menu_whisper = "Szepnij",
+    menu_invite = "Zaproś do grupy",
     menu_remove = "Usuń",
     menu_sure = "Na pewno?",
     accept = "Dodaj",

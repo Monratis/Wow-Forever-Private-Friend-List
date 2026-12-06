@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1.7
+
+- Right-click menu: new "Invite to group" button invites the friend's online character to your party.
+
 ## 1.3.1.6
 
 - Docked window (opened with O): now sizes only to fit the visible friends (and Settings tab), up to the Blizzard

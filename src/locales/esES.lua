@@ -69,6 +69,7 @@ ns.locales.esES = {
     menu_label = "Nombre en tu lista:",
     menu_notify = "Avisos de esta persona",
     menu_whisper = "Susurrar",
+    menu_invite = "Invitar al grupo",
     menu_remove = "Quitar",
     menu_sure = "¿Seguro?",
     accept = "Añadir",
