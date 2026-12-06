@@ -48,6 +48,7 @@ local function BuildSettings(parent)
     Check(LEFT_X, "levelNotes", "opt_level")
     Check(LEFT_X, "zoneNotes", "opt_zone", "opt_zone_tip")
     Check(LEFT_X, "noteNotes", "opt_note")
+    Check(LEFT_X, "questNotes", "opt_quest")
     cursor[LEFT_X] = cursor[LEFT_X] - 6
     Place(W.Slider(page, L("opt_time"), 3, 20, 1,
         function() return ns.db.toastTime end,
@@ -105,6 +106,7 @@ local function BuildSettings(parent)
     Check(RIGHT_X, "shareGroup", "opt_share_group", "opt_share_tip", Shared)
     Check(RIGHT_X, "shareGuild", "opt_share_guild", "opt_share_tip", Shared)
     Check(RIGHT_X, "shareGear", "opt_share_gear", "opt_share_tip", Shared)
+    Check(RIGHT_X, "shareQuests", "opt_share_quests", "opt_share_tip", Shared)
     cursor[RIGHT_X] = cursor[RIGHT_X] - 4
     local nickLabel = Place(W.Text(page, 12), RIGHT_X, 16, 4)
     nickLabel:SetText(L("opt_nick"))

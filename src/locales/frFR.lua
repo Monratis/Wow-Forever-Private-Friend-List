@@ -163,4 +163,12 @@ ns.locales.frFR = {
     opt_share_gear = "iLvl, métiers, raids",
     opt_share_tip = "Envoyé seulement aux personnes de votre liste. Statut, personnage, classe et niveau sont toujours visibles.",
     opt_nick = "Comment vos amis vous voient :",
+    opt_quest = "Quêtes communes",
+    opt_share_quests = "Quêtes actives",
+    tt_quests_shared = "Quêtes communes (%d)",
+    tt_quests_help = "Vous pouvez aider pour (%d)",
+    tt_quest_more = "+%d de plus",
+    n_quest_shared = "%s fait aussi : %s",
+    menu_help = "Aider pour la quête",
+    help_started = "Aide à %s pour : %s",
 }

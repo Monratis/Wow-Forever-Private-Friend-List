@@ -170,4 +170,12 @@ ns.locales.enUS = {
     opt_share_gear = "Gear, professions, raids",
     opt_share_tip = "Sent only to people on your list. Status, character, class and level are always visible.",
     opt_nick = "How friends see you:",
+    opt_quest = "Shared quests",
+    opt_share_quests = "Active quests",
+    tt_quests_shared = "Shared quests (%d)",
+    tt_quests_help = "You can help with (%d)",
+    tt_quest_more = "+%d more",
+    n_quest_shared = "%s is also on: %s",
+    menu_help = "Help with quest",
+    help_started = "Helping %s with: %s",
 }

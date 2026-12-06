@@ -163,4 +163,12 @@ ns.locales.ruRU = {
     opt_share_gear = "Предметы, профессии, рейды",
     opt_share_tip = "Отправляется только людям из вашего списка. Статус, персонаж, класс и уровень видны всегда.",
     opt_nick = "Как вас видят друзья:",
+    opt_quest = "Общие задания",
+    opt_share_quests = "Активные задания",
+    tt_quests_shared = "Общие задания (%d)",
+    tt_quests_help = "Можете помочь с (%d)",
+    tt_quest_more = "ещё %d",
+    n_quest_shared = "%s тоже выполняет: %s",
+    menu_help = "Помочь с заданием",
+    help_started = "Помощь %s с: %s",
 }

@@ -320,6 +320,28 @@ local function OnDetails(senderFull, d)
     Refresh(pkey)
 end
 
+-- The quests in a friend's log. Quests we are on too are announced once per session and quest.
+local function OnQuests(senderFull, d)
+    local pkey, ckey = Identify(senderFull, d.id)
+    if not pkey then return end
+    local p = People()[pkey]
+    local c = LiveOf(ckey)
+    c.quests = d.ids
+    local shared = ns.QuestRelations(d.ids)
+    c.notedQuests = c.notedQuests or {}
+    local fresh = {}
+    for _, id in ipairs(shared) do
+        if not c.notedQuests[id] then
+            c.notedQuests[id] = true
+            fresh[#fresh + 1] = ns.QuestTitle(id)
+        end
+    end
+    if #fresh > 0 and ns.IsPresent(c.status) then
+        Notify(p, "questNotes", L("n_quest_shared", PersonName(p), table.concat(fresh, ", ")), "online", true)
+    end
+    if ns.UpdateUI then ns.UpdateUI() end
+end
+
 local function MarkOffline(ckey, fromLeave)
     local pkey = ckey and charIndex[ckey]
     if not pkey then return end
@@ -454,6 +476,7 @@ end
 ns.SetMuted = function(pkey, muted) if People()[pkey] then People()[pkey].muted = muted or nil end end
 ns.OnState = OnState
 ns.OnDetails = OnDetails
+ns.OnQuests = OnQuests
 ns.OnBye = OnBye
 ns.MarkOffline = MarkOffline
 ns.OnNoAnswer = OnNoAnswer

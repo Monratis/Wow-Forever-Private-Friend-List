@@ -379,7 +379,12 @@ function World:login(accountName, charName, opts)
     env.UnitRace = function() return "Human", "Human", client.raceID or 1 end
     env.GetGuildInfo = function() return client.guild end
     env.GetAverageItemLevel = function() return client.ilvl or 0, client.ilvl or 0 end
-    env.C_QuestLog = { IsQuestFlaggedCompleted = function(id) return client.quests ~= nil and client.quests[id] == true end }
+    env.C_QuestLog = {
+        IsQuestFlaggedCompleted = function(id) return client.quests ~= nil and client.quests[id] == true end,
+        GetNumQuestLogEntries = function() return #(client.log or {}) end,
+        GetInfo = function(i) return { questID = client.log[i], isHeader = false } end,
+        GetTitleForQuestID = function(id) return "Quest " .. id end,
+    }
     env.GetProfessions = function() return client.prof1 and 1 or nil end
     env.GetProfessionInfo = function() return client.prof1, 0, client.prof1rank end
     env.IsInInstance = function() return client.instance ~= nil, client.instance or "none" end
