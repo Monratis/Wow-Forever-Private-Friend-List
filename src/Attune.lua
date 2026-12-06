@@ -16,7 +16,7 @@ local function QuestDone(id)
     local fn = (C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted) or IsQuestFlaggedCompleted
     if type(fn) ~= "function" then return false end
     local ok, done = pcall(fn, id)
-    return ok and done == true
+    return ok and not (issecretvalue and issecretvalue(done)) and done == true
 end
 
 -- Our own attunements as a code like "MOB".

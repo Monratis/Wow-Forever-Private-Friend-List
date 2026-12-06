@@ -27,7 +27,11 @@ end
 
 -- /pfl test: what works and what does not, in plain words.
 local function RunTest()
-    local locked = C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown()
+    local locked = false
+    if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown then
+        local ok, v = pcall(C_ChatInfo.InChatMessagingLockdown)
+        locked = ok and not ns.IsSecret(v) and v
+    end
     local n, total = ns.CountOnline()
     ns.Print(L("test_head"))
     ns.Print(L("test_version", ns.VERSION))

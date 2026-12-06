@@ -32,7 +32,10 @@ local notFoundPattern
 local lastStateCore, lastDetails
 
 local function Locked()
-    return C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() and true or false
+    if not (C_ChatInfo and C_ChatInfo.InChatMessagingLockdown) then return false end
+    local ok, locked = pcall(C_ChatInfo.InChatMessagingLockdown)
+    if not ok or ns.IsSecret(locked) then return false end
+    return locked and true or false
 end
 
 local function Field(v, maxBytes)
@@ -47,6 +50,17 @@ local function SafeCall(fn, ...)
     return nil
 end
 
+-- True only for a readable `true`; a secret boolean (tainted/restricted API result) counts as false.
+local function SafeBool(v)
+    if ns.IsSecret(v) then return false end
+    return v == true
+end
+
+local function SafeNum(v)
+    if ns.IsSecret(v) then return nil end
+    return tonumber(v)
+end
+
 local function SafeString(v)
     if type(v) ~= "string" or ns.IsSecret(v) then return "" end
     return v
@@ -54,10 +68,10 @@ end
 
 -- ----- our own character -----
 local function GroupText()
-    if IsInRaid and SafeCall(IsInRaid) then
-        return "R" .. (SafeCall(GetNumGroupMembers) or 0)
-    elseif IsInGroup and SafeCall(IsInGroup) then
-        return "P" .. (SafeCall(GetNumGroupMembers) or 0)
+    if IsInRaid and SafeBool(SafeCall(IsInRaid)) then
+        return "R" .. (SafeNum(SafeCall(GetNumGroupMembers)) or 0)
+    elseif IsInGroup and SafeBool(SafeCall(IsInGroup)) then
+        return "P" .. (SafeNum(SafeCall(GetNumGroupMembers)) or 0)
     end
     return ""
 end
@@ -65,19 +79,21 @@ end
 local INSTANCE_CODE = { party = "p", raid = "r", pvp = "b", arena = "a", scenario = "s" }
 local function InstanceCode()
     local inside, kind = SafeCall(IsInInstance)
-    return inside and INSTANCE_CODE[kind] or ""
+    if not SafeBool(inside) or type(kind) ~= "string" or ns.IsSecret(kind) then return "" end
+    return INSTANCE_CODE[kind] or ""
 end
 
 local function StateCore()
     local db = ns.db
     local _, class = SafeCall(UnitClass, "player")
-    local level = tonumber(SafeCall(UnitLevel, "player")) or 0
-    local xp, xpMax = tonumber(SafeCall(UnitXP, "player")), tonumber(SafeCall(UnitXPMax, "player"))
+    if ns.IsSecret(class) then class = nil end
+    local level = SafeNum(SafeCall(UnitLevel, "player")) or 0
+    local xp, xpMax = SafeNum(SafeCall(UnitXP, "player")), SafeNum(SafeCall(UnitXPMax, "player"))
     local xpPct = (xp and xpMax and xpMax > 0) and math.floor(xp * 100 / xpMax) or ""
     local flags = ""
-    if SafeCall(UnitIsAFK, "player") then flags = flags .. "A" end
-    if SafeCall(UnitIsDND, "player") then flags = flags .. "D" end
-    if SafeCall(UnitIsDeadOrGhost, "player") then flags = flags .. "X" end
+    if SafeBool(SafeCall(UnitIsAFK, "player")) then flags = flags .. "A" end
+    if SafeBool(SafeCall(UnitIsDND, "player")) then flags = flags .. "D" end
+    if SafeBool(SafeCall(UnitIsDeadOrGhost, "player")) then flags = flags .. "X" end
     local zone, subzone, inst = "", "", ""
     if db.shareZone then
         zone = SafeString(SafeCall(GetRealZoneText))
@@ -135,18 +151,22 @@ local function Professions()
         local idx = list[i]
         if idx then
             local name, _, rank = SafeCall(GetProfessionInfo, idx)
-            if type(name) == "string" and name ~= "" then out[#out + 1] = name .. " " .. (rank or "") end
+            if type(name) == "string" and not ns.IsSecret(name) and name ~= "" then
+                out[#out + 1] = name .. " " .. (SafeNum(rank) or "")
+            end
         end
     end
     if #out == 0 and GetNumSkillLines and GetSkillLineInfo then
         local wanted = { [TRADE_SKILLS or "Professions"] = true, [SECONDARY_SKILLS or "Secondary Skills"] = true }
         local inside = false
-        for i = 1, SafeCall(GetNumSkillLines) or 0 do
+        for i = 1, SafeNum(SafeCall(GetNumSkillLines)) or 0 do
             local name, isHeader, _, rank = SafeCall(GetSkillLineInfo, i)
-            if isHeader then
+            if type(name) ~= "string" or ns.IsSecret(name) then
+                -- unreadable line: skip it
+            elseif SafeBool(isHeader) then
                 inside = wanted[name] == true
-            elseif inside and type(name) == "string" then
-                out[#out + 1] = name .. " " .. (rank or "")
+            elseif inside then
+                out[#out + 1] = name .. " " .. (SafeNum(rank) or "")
             end
         end
     end
@@ -156,16 +176,18 @@ end
 local function MyDetails()
     local db = ns.db
     local _, class = SafeCall(UnitClass, "player")
+    if type(class) ~= "string" or ns.IsSecret(class) then class = nil end
     local _, _, raceID = SafeCall(UnitRace, "player")
+    raceID = SafeNum(raceID)
     local guild = db.shareGuild and SafeString(SafeCall(GetGuildInfo, "player")) or ""
     local ilvl, profs, attunes = "", "", ""
     if db.shareGear then
         local _, equipped = SafeCall(GetAverageItemLevel)
-        if type(equipped) == "number" and equipped > 0 then ilvl = math.floor(equipped + 0.5) end
+        if type(equipped) == "number" and not ns.IsSecret(equipped) and equipped > 0 then ilvl = math.floor(equipped + 0.5) end
         profs = Professions()
         attunes = ns.MyAttunes()
     end
-    return table.concat({ "D", ns.PROTOCOL, Field(db.me.id), Field(class), tonumber(raceID) or "", Field(guild, 32),
+    return table.concat({ "D", ns.PROTOCOL, Field(db.me.id), Field(class), raceID or "", Field(guild, 32),
         ilvl, Field(profs, 70), Field(db.me.note, 80), Field(attunes, 8) }, "~")
 end
 

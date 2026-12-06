@@ -133,4 +133,15 @@ return {
         local r = Layout.new(me).rect(me.env.PrivateFriendsListFrame)
         t.ok(r.l >= 20 + 380 + 46, "still avoids side tabs after secret sibling")
     end },
+    { "secret player flags, level and item level do not stop the state and details exchange", function(w, t)
+        local me = w:login("me", "Monra", { class = "MAGE" })
+        me:slash("/pfl add Kaelen")
+        w:advance(20)
+        local luk = w:login("luk", "Kaelen", { class = "ROGUE", level = 42, zone = "Orgrimmar",
+            afk = "<secret>", dnd = "<secret>", ilvl = "<secret>", guild = "<secret>" })
+        luk:slash("/pfl add Monra")
+        w:advance(30)
+        t.eq(me:status("Kaelen"), "online", "state still arrives, no AFK from a secret flag")
+        t.eq(#(luk.env.PrivateFriendsListDB.errors or {}), 0, "no Lua error recorded")
+    end },
 }
