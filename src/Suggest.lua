@@ -64,19 +64,24 @@ local function Candidates()
     for _, f in ipairs(ns.BlizzardFriends()) do
         add(f.full, f.bnet and "bnet" or "friend", f.label, f.online, f.class)
     end
-    if IsInGroup and SafeCall(IsInGroup) then
+    local inGroup = IsInGroup and SafeCall(IsInGroup)
+    if inGroup ~= nil and not ns.IsSecret(inGroup) and inGroup then
         local raid = SafeCall(IsInRaid)
-        for i = 1, SafeCall(GetNumGroupMembers) or 0 do
+        if ns.IsSecret(raid) then raid = false end
+        local members = SafeCall(GetNumGroupMembers)
+        for i = 1, (type(members) == "number" and not ns.IsSecret(members)) and members or 0 do
             local unit = raid and ("raid" .. i) or ("party" .. i)
             local full = ns.UnitFullName(unit)
             local _, class = SafeCall(UnitClass, unit)
             if full then add(full, "group", nil, true, Plain(class) and class or nil) end
         end
     end
-    if IsInGuild and SafeCall(IsInGuild) and GetGuildRosterInfo then
-        for i = 1, SafeCall(GetNumGuildMembers) or 0 do
+    local inGuild = IsInGuild and SafeCall(IsInGuild)
+    if inGuild ~= nil and not ns.IsSecret(inGuild) and inGuild and GetGuildRosterInfo then
+        local total = SafeCall(GetNumGuildMembers)
+        for i = 1, (type(total) == "number" and not ns.IsSecret(total)) and total or 0 do
             local name, _, _, _, _, _, _, _, online, _, class = SafeCall(GetGuildRosterInfo, i)
-            add(name, "guild", nil, not ns.IsSecret(online) and online, Plain(class) and class or nil)
+            add(name, "guild", nil, not ns.IsSecret(online) and online or false, Plain(class) and class or nil)
         end
     end
     for _, name in ipairs(type(ns.db.recent) == "table" and ns.db.recent or {}) do

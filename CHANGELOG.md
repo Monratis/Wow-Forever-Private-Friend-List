@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.1.9
+
+- Fix: Lua error "attempt to perform boolean test on a secret boolean value" when sharing our state (AFK / DND / dead
+  flags, group, instance, level, item level, professions, guild). Secret values from the client are now treated as
+  unknown instead of crashing, so state and details keep being exchanged and updated.
+- The same protection for the chat lockdown check, the name suggestions (group, guild) and raid attunements.
+
 ## 1.3.1.8
 
 - Invite button ("+") on the row of every online friend, like on a Blizzard friend card. Clicking it invites that
