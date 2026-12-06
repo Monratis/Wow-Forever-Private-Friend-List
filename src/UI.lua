@@ -132,6 +132,19 @@ local function TooltipLines(r)
             end
             pair(L("tt_attune"), Paint(C_ATTUNE, table.concat(names, ", ")))
         end
+        local live = r.charKey and ns.LiveOf(r.charKey)
+        if live and live.quests and (ns.IsPresent(r.status) or r.status == "silent") then
+            local shared, helpable = ns.QuestRelations(live.quests)
+            local function list(title, ids, color)
+                if #ids == 0 then return end
+                out[#out + 1] = { " " }
+                out[#out + 1] = { Paint(color, L(title, #ids)) }
+                for i = 1, math.min(#ids, 5) do out[#out + 1] = { "  " .. ns.QuestTitle(ids[i]) } end
+                if #ids > 5 then out[#out + 1] = { Paint(C_VERSION, "  " .. L("tt_quest_more", #ids - 5)) } end
+            end
+            list("tt_quests_shared", shared, C_GROUP)
+            list("tt_quests_help", helpable, C_GUILD)
+        end
         if ch.version then pair(L("tt_version"), Paint(C_VERSION, ch.version)) end
         if ns.IsPresent(r.status) or r.status == "silent" then
             local where = Where(ch)
@@ -195,7 +208,7 @@ end
 -- ----- per-person menu (right-click) -----
 local function CreateMenu()
     menu = CreateFrame("Frame", nil, win, "BackdropTemplate")
-    menu:SetSize(220, 180)
+    menu:SetSize(220, 208)
     menu:SetFrameStrata("DIALOG")
     menu:SetClampedToScreen(true)
     menu:EnableMouse(true)
@@ -243,6 +256,22 @@ local function CreateMenu()
         InvitePerson(menu.pkey)
         menu:Hide()
     end)
+    menu.help = W.Button(menu, L("menu_help"), 202)
+    menu.help:SetPoint("BOTTOM", 0, 66)
+    menu.help:SetScript("OnClick", function()
+        local _, ckey = ns.PersonState(menu.pkey)
+        local live = ckey and ns.LiveOf(ckey)
+        local shared, helpable = ns.QuestRelations(live and live.quests)
+        local ids = #helpable > 0 and helpable or shared
+        if #ids > 0 then
+            local names = {}
+            for i = 1, math.min(#ids, 3) do names[#names + 1] = ns.QuestTitle(ids[i]) end
+            ns.Print(L("help_started", ns.PersonName(ns.db.people[menu.pkey]), table.concat(names, ", ")))
+            InvitePerson(menu.pkey)
+            ns.OpenQuest(ids[1])
+        end
+        menu:Hide()
+    end)
     menu.remove = W.Button(menu, L("menu_remove"), 96)
     menu.remove:SetPoint("BOTTOMRIGHT", -10, 10)
     menu.remove:SetScript("OnClick", function(self)
@@ -275,6 +304,10 @@ local function OpenMenu(row)
     menu.notify.Refresh()
     menu.whisper:SetEnabled(ns.IsPresent(r.status))
     menu.invite:SetEnabled(ns.IsPresent(r.status))
+    local _, helpKey = ns.PersonState(r.key)
+    local helpLive = helpKey and ns.LiveOf(helpKey)
+    local hs, hh = ns.QuestRelations(helpLive and helpLive.quests)
+    menu.help:SetEnabled(ns.IsPresent(r.status) and (#hs + #hh) > 0)
     menu:ClearAllPoints()
     menu:SetPoint("TOPLEFT", win, "TOPRIGHT", 4, select(5, row:GetPoint(1)) - 38) -- beside the window, level with the row
     menu:Show()

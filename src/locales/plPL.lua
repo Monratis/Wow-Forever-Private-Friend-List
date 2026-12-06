@@ -163,4 +163,12 @@ ns.locales.plPL = {
     opt_share_gear = "Ilvl, profesje, rajdy",
     opt_share_tip = "Wysyłane tylko osobom z Twojej listy. Status, postać, klasa i poziom są zawsze widoczne.",
     opt_nick = "Jak widzą Cię znajomi:",
+    opt_quest = "Wspólne questy",
+    opt_share_quests = "Aktywne questy",
+    tt_quests_shared = "Wspólne questy (%d)",
+    tt_quests_help = "Możesz pomóc w (%d)",
+    tt_quest_more = "+%d więcej",
+    n_quest_shared = "%s też robi: %s",
+    menu_help = "Pomóż w queście",
+    help_started = "Pomagasz: %s - %s",
 }

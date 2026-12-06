@@ -163,4 +163,12 @@ ns.locales.esES = {
     opt_share_gear = "Equipo, profesiones, bandas",
     opt_share_tip = "Solo se envía a las personas de tu lista. Estado, personaje, clase y nivel siempre son visibles.",
     opt_nick = "Cómo te ven tus amigos:",
+    opt_quest = "Misiones compartidas",
+    opt_share_quests = "Misiones activas",
+    tt_quests_shared = "Misiones compartidas (%d)",
+    tt_quests_help = "Puedes ayudar con (%d)",
+    tt_quest_more = "+%d más",
+    n_quest_shared = "%s también está en: %s",
+    menu_help = "Ayudar con la misión",
+    help_started = "Ayudando a %s con: %s",
 }

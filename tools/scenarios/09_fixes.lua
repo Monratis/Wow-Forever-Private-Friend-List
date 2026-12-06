@@ -137,11 +137,31 @@ return {
         local me = w:login("me", "Monra", { class = "MAGE" })
         me:slash("/pfl add Kaelen")
         w:advance(20)
-        local luk = w:login("luk", "Kaelen", { class = "ROGUE", level = 42, zone = "Orgrimmar",
-            afk = "<secret>", dnd = "<secret>", ilvl = "<secret>", guild = "<secret>" })
+        local luk = w:login("luk", "Kaelen", { class = "ROGUE", level = 42, zone = "Orgrimmar" })
+        luk.afk, luk.dnd, luk.ilvl, luk.guild, luk.level = "<secret>", "<secret>", "<secret>", "<secret>", "<secret>"
+        luk:fire("PLAYER_FLAGS_CHANGED", "player")
         luk:slash("/pfl add Monra")
         w:advance(30)
         t.eq(me:status("Kaelen"), "online", "state still arrives, no AFK from a secret flag")
         t.eq(#(luk.env.PrivateFriendsListDB.errors or {}), 0, "no Lua error recorded")
+    end },
+    { "friends share quest logs: shared quest notice, help list in the tooltip, message size", function(w, t)
+        local me = w:login("me", "Monra", { class = "MAGE" })
+        me.log, me.quests = { 100, 200 }, { [300] = true }
+        me:slash("/pfl add Kaelen")
+        w:advance(20)
+        local luk = w:login("luk", "Kaelen", { class = "ROGUE", level = 42, zone = "Orgrimmar" })
+        luk.log = { 200, 300, 400 }
+        luk:slash("/pfl add Monra")
+        w:advance(30)
+        local joined = table.concat(me.chat, " | ")
+        t.has(joined, "Quest 200", "shared quest announced")
+        local r = me:row("Kaelen")
+        local text = {}
+        for _, l in ipairs(me.ns.RowTooltipLines(r)) do text[#text + 1] = tostring(l[1]) .. tostring(l[2] or "") end
+        local all = table.concat(text, " | ")
+        t.has(all, "Quest 200", "shared quest in the tooltip")
+        t.has(all, "Quest 300", "quest I finished listed as help")
+        t.ok(not all:find("Quest 400", 1, true), "unrelated quest not shown")
     end },
 }

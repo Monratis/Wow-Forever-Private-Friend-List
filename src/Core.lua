@@ -34,6 +34,7 @@ local DEFAULTS = {
     levelNotes = false,
     zoneNotes = false, -- zone changes are frequent, so off by default
     noteNotes = false, -- changes the note
+    questNotes = true, -- a friend takes a quest we are on too
     -- the window
     showOffline = true,
     showDetails = true, -- second line under each name (zone, note / last seen)
@@ -48,6 +49,7 @@ local DEFAULTS = {
     shareZone = true,
     shareGroup = true,
     shareGuild = true,
+    shareQuests = true, -- the quests in our log
     shareGear = true, -- item level and professions
 }
 

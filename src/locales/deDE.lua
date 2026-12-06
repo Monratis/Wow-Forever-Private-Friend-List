@@ -163,4 +163,12 @@ ns.locales.deDE = {
     opt_share_gear = "iLvl, Berufe, Schlachtzüge",
     opt_share_tip = "Nur an Personen auf deiner Liste. Status, Charakter, Klasse und Stufe sind immer sichtbar.",
     opt_nick = "So sehen dich Freunde:",
+    opt_quest = "Gemeinsame Quests",
+    opt_share_quests = "Aktive Quests",
+    tt_quests_shared = "Gemeinsame Quests (%d)",
+    tt_quests_help = "Dabei kannst du helfen (%d)",
+    tt_quest_more = "+%d weitere",
+    n_quest_shared = "%s macht auch: %s",
+    menu_help = "Bei Quest helfen",
+    help_started = "Hilfe für %s bei: %s",
 }

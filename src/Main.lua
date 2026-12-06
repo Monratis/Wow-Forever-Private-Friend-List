@@ -103,6 +103,9 @@ local STATE_EVENTS = { "PLAYER_FLAGS_CHANGED" }
 for ev in pairs(STATE_DELAY) do STATE_EVENTS[#STATE_EVENTS + 1] = ev end
 -- Our details (class, guild, item level, professions, raid attunements): sent rarely, only when the result changes.
 local DETAIL_EVENTS = { "PLAYER_GUILD_UPDATE", "PLAYER_EQUIPMENT_CHANGED", "SKILL_LINES_CHANGED", "QUEST_TURNED_IN" }
+local QUEST_EVENTS = { "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN" }
+local IS_QUEST = {}
+for _, ev in ipairs(QUEST_EVENTS) do IS_QUEST[ev] = true end
 local IS_DETAIL = {}
 for _, ev in ipairs(DETAIL_EVENTS) do IS_DETAIL[ev] = true end
 
@@ -134,6 +137,7 @@ local function OnEvent(self, event, ...)
         if ns.StartComm() then
             for _, ev in ipairs(STATE_EVENTS) do pcall(self.RegisterEvent, self, ev) end
             for _, ev in ipairs(DETAIL_EVENTS) do pcall(self.RegisterEvent, self, ev) end
+            for _, ev in ipairs(QUEST_EVENTS) do pcall(self.RegisterEvent, self, ev) end
             self:RegisterEvent("CHAT_MSG_ADDON")
             self:RegisterEvent("CHAT_MSG_SYSTEM")
             self:RegisterEvent("CHAT_MSG_WHISPER")
@@ -158,8 +162,9 @@ local function OnEvent(self, event, ...)
         if ... == "player" then ns.BroadcastSoon() end
     elseif STATE_DELAY[event] then
         ns.BroadcastSoon(STATE_DELAY[event])
-    elseif IS_DETAIL[event] then
-        ns.BroadcastDetailsSoon()
+    elseif IS_DETAIL[event] or IS_QUEST[event] then
+        if IS_DETAIL[event] then ns.BroadcastDetailsSoon() end
+        if IS_QUEST[event] then ns.BroadcastQuestsSoon() end
     elseif event == "PLAYER_ENTERING_WORLD" then
         self:UnregisterEvent("PLAYER_ENTERING_WORLD")
         ns.After(0, ns.WriteBindingLabels) -- a timer runs after every PLAYER_ENTERING_WORLD handler

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.1.10
+
+- Shared quests: friends now exchange the quests in their logs. The tooltip lists the quests you are both on and
+  the quests your friend is on that you have already finished ("You can help with").
+- New notification when a friend takes a quest you are on too (setting "Shared quests", once per quest and session).
+- New "Help with quest" button in the right-click menu: invites the friend to your group, names the quest in chat
+  and opens its details in Quest Tracker Pro when that addon is installed.
+- New privacy option "Active quests" (on by default) to stop sharing your quest log.
+- Quest names come from the game, or from Questie's database when the game does not know the quest.
+
 ## 1.3.1.9
 
 - Fix: Lua error "attempt to perform boolean test on a secret boolean value" when sharing our state (AFK / DND / dead

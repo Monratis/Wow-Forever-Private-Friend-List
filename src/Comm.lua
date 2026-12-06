@@ -29,7 +29,7 @@ local pumping = false
 local lastSent = {} -- charKey -> GetTime() of our last message to it
 local askedDetails = {} -- charKey -> GetTime() of our last R to it
 local notFoundPattern
-local lastStateCore, lastDetails
+local lastStateCore, lastDetails, lastQuests
 
 local function Locked()
     if not (C_ChatInfo and C_ChatInfo.InChatMessagingLockdown) then return false end
@@ -191,6 +191,12 @@ local function MyDetails()
         ilvl, Field(profs, 70), Field(db.me.note, 80), Field(attunes, 8) }, "~")
 end
 
+-- Our quests as one message, or nil when we do not share them.
+local function MyQuests()
+    if not ns.db.shareQuests then return nil end
+    return table.concat({ "W", ns.PROTOCOL, Field(ns.db.me.id), table.concat(ns.MyQuestIDs(), ",") }, "~")
+end
+
 -- ----- sending -----
 local function IsOfflineResult(result)
     local enum = Enum and Enum.SendAddonMessageResult
@@ -238,6 +244,10 @@ Pump = function()
     local ckey = CharKey(item.target)
     lastSent[ckey] = GetTime()
     local text = type(item.text) == "function" and item.text() or item.text -- built at send time: always fresh
+    if not text then
+        After(0, Pump)
+        return
+    end
     local ok, result = pcall(C_ChatInfo.SendAddonMessage, ns.PREFIX, text, "WHISPER", ns.WhisperTarget(item.target))
     if ok and IsThrottleResult(result) then
         table.insert(queue, 1, item)
@@ -277,6 +287,8 @@ local function Send(target, kind, text, want)
         item.text = function() return MyState(item.want) end
     elseif kind == "D" then
         item.text = MyDetails
+    elseif kind == "W" then
+        item.text = MyQuests
     else
         item.text = text
     end
@@ -298,7 +310,7 @@ local function SendStateTo(list, want)
     end
 end
 
-local stateDue, stateToken, detailsPending = nil, 0, false
+local stateDue, stateToken, detailsPending, questsPending = nil, 0, false, false
 -- Our state changed (AFK, zone, level, group ...): tell everyone we see online, once things settle; nothing is sent
 -- when the result is the same as last time. An urgent short delay supersedes a longer pending one.
 local function BroadcastSoon(delay)
@@ -332,11 +344,26 @@ local function BroadcastDetailsSoon()
     end)
 end
 
+local function BroadcastQuestsSoon()
+    if questsPending then return end
+    questsPending = true
+    After(5, function()
+        questsPending = false
+        local q = MyQuests()
+        if not q or q == lastQuests then return end
+        lastQuests = q
+        for _, entry in ipairs(ns.PresentChars()) do
+            Send(entry[2], "W")
+        end
+    end)
+end
+
 local function CheckEveryone()
     stateDue = nil
     stateToken = stateToken + 1
     lastStateCore = StateCore()
     if not detailsPending then lastDetails = MyDetails() end
+    if not questsPending then lastQuests = MyQuests() end
     SendStateTo(ns.AllChars(), true)
     ns.ResendInvites()
 end
@@ -394,9 +421,16 @@ local function OnAddonMessage(prefix, text, channel, sender)
     elseif kind == "D" then
         ns.OnDetails(full, { id = id, class = Blank(f[4]), raceID = tonumber(f[5]), guild = Blank(f[6]),
             ilvl = tonumber(f[7]), profs = Blank(f[8]), note = f[9] or "", attunes = f[10] or "" })
+    elseif kind == "W" then
+        local ids = {}
+        for n in (f[4] or ""):gmatch("%d+") do
+            if #ids < 35 and #n <= 7 then ids[#ids + 1] = tonumber(n) end
+        end
+        ns.OnQuests(full, { id = id, ids = ids })
     elseif kind == "R" then
         if ns.IsListedChar(CharKey(full)) or ns.IsListedId(id) then
             Send(full, "D")
+            Send(full, "W")
         end
     elseif kind == "B" then
         ns.OnBye(full)
@@ -471,6 +505,7 @@ ns.CheckEveryone = CheckEveryone
 ns.RemindUpdate = RemindUpdate
 ns.BroadcastSoon = BroadcastSoon
 ns.BroadcastDetailsSoon = BroadcastDetailsSoon
+ns.BroadcastQuestsSoon = BroadcastQuestsSoon
 ns.SayBye = SayBye
 ns.SendHeader = SendHeader
 ns.OnAddonMessage = OnAddonMessage
