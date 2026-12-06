@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1.8
+
+- Invite button ("+") on the row of every online friend, like on a Blizzard friend card. Clicking it invites that
+  friend's online character to your group.
+
 ## 1.3.1.7
 
 - Right-click menu: new "Invite to group" button invites the friend's online character to your party.

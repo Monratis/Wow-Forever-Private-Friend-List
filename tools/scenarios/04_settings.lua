@@ -119,6 +119,19 @@ return {
         t.ok(me.invited and me.invited:find("Kaelen"), "invited the online character")
     end },
 
+    { "invite button on the row of an online friend", function(w, t)
+        local me = friends(w)
+        me.ns.ShowWindow()
+        local btn
+        for _, f in ipairs(me.frames) do
+            if f._kind == "Button" and f._text == "+" and f._parent and f._parent.data
+                and f._parent.data.name == "Kaelen" then btn = f end
+        end
+        t.ok(btn and btn:IsShown(), "online friend has an invite button on the row")
+        btn:Click()
+        t.ok(me.invited and me.invited:find("Kaelen"), "click invites the character")
+    end },
+
     { "ElvUI: styled controls and /moveui movers for window and pop-ups", function(w, t)
         local movers = {}
         local me = w:login("me", "Monra", { setup = function(env)

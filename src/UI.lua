@@ -7,6 +7,7 @@ local L, Theme, W = ns.L, ns.Theme, ns.W
 local MIN_W, MAX_W = 440, 760
 local MIN_SCALE, MAX_SCALE = 0.7, 1.5
 local ROW_FULL, ROW_SHORT = 40, 30 -- short rows still fit the level under the status dot
+local INVITE_W = 28 -- room kept at the right end of a row for its invite button
 local ATTUNE_SIZE = 16 -- raid attunement icons at the right end of a row
 local MAX_ROWS = 10 -- more people scroll with the mouse wheel
 local DEFAULT_POS = { point = "CENTER", relPoint = "CENTER", x = 0, y = 80 }
@@ -181,6 +182,16 @@ local function RowTooltip(row)
     GameTooltip:Show()
 end
 
+-- Invite the character a person is online with to our group.
+local function InvitePerson(pkey)
+    local p = ns.db.people[pkey]
+    local status, ckey = ns.PersonState(pkey)
+    if p and ckey and ns.IsPresent(status) then
+        local invite = (C_PartyInfo and C_PartyInfo.InviteUnit) or InviteUnit
+        if invite then pcall(invite, ns.WhisperTarget(p.chars[ckey].name)) end
+    end
+end
+
 -- ----- per-person menu (right-click) -----
 local function CreateMenu()
     menu = CreateFrame("Frame", nil, win, "BackdropTemplate")
@@ -229,13 +240,7 @@ local function CreateMenu()
     menu.invite = W.Button(menu, L("menu_invite"), 202)
     menu.invite:SetPoint("BOTTOM", 0, 38)
     menu.invite:SetScript("OnClick", function()
-        local p = ns.db.people[menu.pkey]
-        local status, ckey = ns.PersonState(menu.pkey)
-        if p and ckey and ns.IsPresent(status) then
-            local target = ns.WhisperTarget(p.chars[ckey].name)
-            local invite = (C_PartyInfo and C_PartyInfo.InviteUnit) or InviteUnit
-            if invite then pcall(invite, target) end
-        end
+        InvitePerson(menu.pkey)
         menu:Hide()
     end)
     menu.remove = W.Button(menu, L("menu_remove"), 96)
@@ -318,9 +323,24 @@ local function MakeRow(i)
     row.char:SetWordWrap(false)
     row.detail = W.Text(row, 11, "GameFontDisableSmall")
     row.detail:SetPoint("TOPLEFT", row, "TOPLEFT", 68, -24)
-    row.detail:SetPoint("TOPRIGHT", row, "TOPRIGHT", -8, -24)
+    row.detail:SetPoint("TOPRIGHT", row, "TOPRIGHT", -8 - INVITE_W, -24)
     row.detail:SetJustifyH("LEFT")
     row.detail:SetWordWrap(false)
+    -- invite button at the right end of the row, like the one on a Blizzard friend card
+    row.invite = W.Button(row, "+", INVITE_W - 6, 22)
+    row.invite:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+    row.invite:SetScript("OnClick", function(self)
+        local r = self:GetParent().data
+        if r and not r.demo then InvitePerson(r.key) end
+    end)
+    row.invite:SetScript("OnEnter", function(self)
+        if GameTooltip then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(L("menu_invite"))
+            GameTooltip:Show()
+        end
+    end)
+    row.invite:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     row:SetScript("OnEnter", RowTooltip)
     row:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     row:SetScript("OnClick", function(self, button)
@@ -353,7 +373,7 @@ end
 -- Item level and attunement icons at the right end of line 1; the character text ends where they start.
 local function PaintGear(row, ch, present)
     local raids = ns.AttuneRaids(ch and ch.attunes)
-    local x = -8
+    local x = -8 - INVITE_W
     for k = ns.ATTUNE_MAX, 1, -1 do
         local tex = row.attune[k]
         local raid = raids[k - (ns.ATTUNE_MAX - #raids)]
@@ -416,6 +436,7 @@ local function UpdateList()
         PaintGear(row, r.char, present)
         row.char:SetText(r.char and CharLine(r, not present) or "")
         row.detail:SetText(DetailText(r))
+        row.invite:SetShown(ns.IsPresent(r.status) and not r.demo)
         row:Show()
     end
     for i = visible + 1, #rows do
