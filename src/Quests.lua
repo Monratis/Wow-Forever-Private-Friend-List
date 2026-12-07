@@ -48,12 +48,12 @@ end
 local function QuestTitle(id)
     if C_QuestLog and C_QuestLog.GetTitleForQuestID then
         local ok, title = pcall(C_QuestLog.GetTitleForQuestID, id)
-        if ok and type(title) == "string" and title ~= "" and not ns.IsSecret(title) then return title end
+        if ok and type(title) == "string" and not ns.IsSecret(title) and title ~= "" then return title end
     end
     local qdb = _G.LibQuestieDB
     if type(qdb) == "table" and type(qdb.Quest) == "table" and type(qdb.Quest.Get) == "function" then
         local ok, name = pcall(qdb.Quest.Get, id, "name")
-        if ok and type(name) == "string" and name ~= "" and not ns.IsSecret(name) then return name end
+        if ok and type(name) == "string" and not ns.IsSecret(name) and name ~= "" then return name end
     end
     return "#" .. tostring(id)
 end

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1.11
+
+- Fix: Lua error "attempt to compare local 'v' (a secret string value)" when a whisper arrives from a sender
+  whose name the game hides. The secret check now comes before any comparison, here and in the name, realm and
+  quest title helpers.
+
 ## 1.3.1.10
 
 - Shared quests: friends now exchange the quests in their logs. The tooltip lists the quests you are both on and

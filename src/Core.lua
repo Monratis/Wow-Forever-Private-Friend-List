@@ -100,7 +100,7 @@ end
 local NO_REALM = "Realm"
 local function MyRealm()
     local realm = GetNormalizedRealmName and GetNormalizedRealmName()
-    if type(realm) ~= "string" or realm == "" or IsSecret(realm) then
+    if type(realm) ~= "string" or IsSecret(realm) or realm == "" then
         realm = GetRealmName and GetRealmName()
         realm = (type(realm) == "string" and not IsSecret(realm)) and realm:gsub("[%s%-]", "") or ""
     end
@@ -138,7 +138,7 @@ end
 local function SurnameSeparator()
     local consts = Constants and Constants.CharacterNameSeparatorConsts
     local sep = consts and consts.CHARACTERNAME_SURNAME_SEPARATOR
-    return (type(sep) == "string" and sep ~= "" and not IsSecret(sep)) and sep or "-"
+    return (type(sep) == "string" and not IsSecret(sep) and sep ~= "") and sep or "-"
 end
 
 local function Trim(s)
@@ -150,7 +150,7 @@ local function JoinSurname(first, surname)
     if not surname or surname == "" then return first end
     if NameUtil and type(NameUtil.GetFullNameWithoutRealm) == "function" then
         local ok, full = pcall(NameUtil.GetFullNameWithoutRealm, first, surname)
-        if ok and type(full) == "string" and full ~= "" and not IsSecret(full) and full ~= first then
+        if ok and type(full) == "string" and not IsSecret(full) and full ~= "" and full ~= first then
             return full
         end
     end
@@ -161,7 +161,7 @@ end
 -- Forever: "Braxigar Stonehoof" / "Braxigar-Stonehoof" -> "Braxigar-Stonehoof" (a lone first name stays as it is);
 -- elsewhere: "Name" / "Name-Realm" -> "Name-Realm" (realm without spaces).
 local function FullName(name, surnameOrRealm)
-    if type(name) ~= "string" or name == "" or IsSecret(name) then
+    if type(name) ~= "string" or IsSecret(name) or name == "" then
         return nil
     end
     if surnameOrRealm ~= nil and (type(surnameOrRealm) ~= "string" or IsSecret(surnameOrRealm)) then

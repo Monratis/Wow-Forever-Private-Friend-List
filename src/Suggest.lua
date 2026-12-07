@@ -26,7 +26,8 @@ local function SafeCall(fn, ...)
 end
 
 local function Plain(v)
-    return type(v) == "string" and v ~= "" and not ns.IsSecret(v)
+    -- the secret check comes first: comparing a secret string (even v ~= "") is itself an error
+    return type(v) == "string" and not ns.IsSecret(v) and v ~= ""
 end
 
 -- ----- people whispered recently (kept between sessions, newest first) -----
