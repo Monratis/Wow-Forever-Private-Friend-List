@@ -161,12 +161,12 @@ local function Professions()
         local inside = false
         for i = 1, SafeNum(SafeCall(GetNumSkillLines)) or 0 do
             local name, isHeader, _, rank = SafeCall(GetSkillLineInfo, i)
-            if type(name) ~= "string" or ns.IsSecret(name) then
-                -- unreadable line: skip it
-            elseif SafeBool(isHeader) then
-                inside = wanted[name] == true
-            elseif inside then
-                out[#out + 1] = name .. " " .. (SafeNum(rank) or "")
+            if type(name) == "string" and not ns.IsSecret(name) then -- an unreadable line is skipped
+                if SafeBool(isHeader) then
+                    inside = wanted[name] == true
+                elseif inside then
+                    out[#out + 1] = name .. " " .. (SafeNum(rank) or "")
+                end
             end
         end
     end
