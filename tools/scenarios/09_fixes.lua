@@ -145,6 +145,38 @@ return {
         t.eq(me:status("Kaelen"), "online", "state still arrives, no AFK from a secret flag")
         t.eq(#(luk.env.PrivateFriendsListDB.errors or {}), 0, "no Lua error recorded")
     end },
+    { "a whisper from a secret sender is not compared or remembered", function(w, t)
+        local me = w:login("me", "Monra", { class = "MAGE" })
+        me:fire("CHAT_MSG_WHISPER", "hi", "<secret>")
+        me:fire("CHAT_MSG_WHISPER_INFORM", "hi", "<secret>")
+        for _, n in ipairs(me.env.PrivateFriendsListDB.recent or {}) do
+            t.lacks(n, "secret", "secret sender not remembered")
+        end
+        t.eq(#(me.env.PrivateFriendsListDB.errors or {}), 0, "no Lua error recorded")
+    end },
+    { "source: the secret check comes before comparing the same value with a string", function(w, t)
+        -- In game even v ~= "" on a secret string throws ("attempt to compare ... a secret string value").
+        -- The simulator's "<secret>" is a plain string and never throws, so the order is checked in the source.
+        local bad = {}
+        for _, file in ipairs({ "Core", "Locale", "Theme", "Widgets", "Movers", "Roster", "Comm", "Friends", "Quests",
+            "Attune", "Suggest", "Toast", "UI", "Panel", "FriendsDock", "Minimap", "Settings", "Main" }) do
+            local fh = io.open("src/" .. file .. ".lua", "r")
+            if fh then
+                local n = 0
+                for line in fh:lines() do
+                    n = n + 1
+                    for var in line:gmatch("IsSecret%(([%w_]+)%)") do
+                        local before = line:sub(1, line:find("IsSecret(" .. var .. ")", 1, true) - 1)
+                        if before:find("%f[%w_]" .. var .. "%s*[~=]=%s*\"") then
+                            bad[#bad + 1] = file .. ".lua:" .. n
+                        end
+                    end
+                end
+                fh:close()
+            end
+        end
+        t.eq(table.concat(bad, ", "), "", "string comparison before IsSecret")
+    end },
     { "friends share quest logs: shared quest notice, help list in the tooltip, message size", function(w, t)
         local me = w:login("me", "Monra", { class = "MAGE" })
         me.log, me.quests = { 100, 200 }, { [300] = true }
