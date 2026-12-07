@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1.12
+
+- Release fix: 1.3.1.9 - 1.3.1.11 did not reach CurseForge because of a failed build check. This version
+  contains all their changes (secret value fixes, shared quests).
+
 ## 1.3.1.11
 
 - Fix: Lua error "attempt to compare local 'v' (a secret string value)" when a whisper arrives from a sender
