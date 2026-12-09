@@ -16,8 +16,14 @@ local function QuestDone(id)
     return ok and Plain(done) and done == true
 end
 
--- The IDs of the quests in our log, sorted (so an unchanged log gives an identical message).
+-- The IDs of the quests in our log, sorted (so an unchanged log gives an identical message). Read again when a quest
+-- is taken, dropped or turned in (QuestsChanged), and at most every few seconds otherwise (the log fills in after
+-- login). The returned list is shared: read it, do not change it.
+local QUEST_TTL = 5
+local myIDs, mySet, myAt
 local function MyQuestIDs()
+    local now = GetTime()
+    if myIDs and now - myAt < QUEST_TTL then return myIDs, mySet end
     local out, seen = {}, {}
     local function add(id)
         if type(id) == "number" and Plain(id) and id > 0 and id < 1000000 and not seen[id] then
@@ -42,7 +48,13 @@ local function MyQuestIDs()
     end
     table.sort(out)
     while #out > MAX_QUESTS do out[#out] = nil end
-    return out
+    myIDs, myAt, mySet = out, now, {}
+    for _, id in ipairs(out) do mySet[id] = true end
+    return myIDs, mySet
+end
+
+local function QuestsChanged()
+    myIDs = nil
 end
 
 local function QuestTitle(id)
@@ -63,8 +75,7 @@ end
 local function QuestRelations(theirs)
     local shared, helpable = {}, {}
     if type(theirs) ~= "table" or #theirs == 0 then return shared, helpable end
-    local mine = {}
-    for _, id in ipairs(MyQuestIDs()) do mine[id] = true end
+    local _, mine = MyQuestIDs()
     for _, id in ipairs(theirs) do
         if mine[id] then
             shared[#shared + 1] = id
@@ -86,6 +97,7 @@ local function OpenQuest(id)
 end
 
 ns.MyQuestIDs = MyQuestIDs
+ns.QuestsChanged = QuestsChanged
 ns.QuestTitle = QuestTitle
 ns.QuestRelations = QuestRelations
 ns.OpenQuest = OpenQuest

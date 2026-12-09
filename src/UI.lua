@@ -451,9 +451,13 @@ local function UpdateList()
         local r = data[i + offset]
         row.data = r
         LayoutRow(row, rowH)
-        row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", 0, -(i - 1) * rowH)
-        row:SetPoint("TOPRIGHT", 0, -(i - 1) * rowH)
+        local y = -(i - 1) * rowH
+        if row.placedY ~= y then -- anchors only change with the row height
+            row.placedY = y
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", 0, y)
+            row:SetPoint("TOPRIGHT", 0, y)
+        end
         ns.SetStatusIcon(row.icon, r.status)
         ns.SetClassIcon(row.class, r.char and r.char.class)
         local present = ns.IsPresent(r.status) or r.status == "silent"

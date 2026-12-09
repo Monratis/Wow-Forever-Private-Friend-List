@@ -26,16 +26,21 @@ local INVITE_RETRY = 1800 -- seconds between invitations to someone who has not 
 local FOREVER_PROJECT_ID = WOW_PROJECT_CAMELOT or 18
 
 -- "Krieger" / "Warrior" -> "WARRIOR": the friend APIs give the class in the game's language, colors need the token.
+-- The reverse table is built once (the class names never change during a session).
+local classTokens
 local function ClassToken(localized)
     if type(localized) ~= "string" then return nil end
-    for _, names in ipairs({ LOCALIZED_CLASS_NAMES_MALE, LOCALIZED_CLASS_NAMES_FEMALE }) do
-        if type(names) == "table" then
-            for token, name in pairs(names) do
-                if name == localized then return token end
+    if not classTokens then
+        classTokens = {}
+        for _, names in ipairs({ LOCALIZED_CLASS_NAMES_FEMALE, LOCALIZED_CLASS_NAMES_MALE }) do -- male wins
+            if type(names) == "table" then
+                for token, name in pairs(names) do
+                    if type(name) == "string" then classTokens[name] = token end
+                end
             end
         end
     end
-    return nil
+    return classTokens[localized]
 end
 
 -- The Blizzard friend list as characters: Battle.net friends playing this game right now, and the character friend
@@ -182,11 +187,22 @@ local function BlizzardFriends()
     return out
 end
 
-local function IsBlizzardFriend(ckey)
-    for _, f in ipairs(BlizzardFriends()) do
-        if f.key == ckey then return true end
+-- The same list, reused for a moment: answers to the picker's "has addon?" and messages from strangers come in
+-- bursts, and every full scan reads the whole Battle.net list. { list, byKey }.
+local FRIENDS_TTL = 2
+local friendsCache, friendsByKey, friendsAt
+local function CachedFriends()
+    local now = GetTime()
+    if not friendsCache or now - friendsAt >= FRIENDS_TTL then
+        friendsCache, friendsByKey, friendsAt = BlizzardFriends(), {}, now
+        for _, f in ipairs(friendsCache) do friendsByKey[f.key] = true end
     end
-    return false
+    return friendsCache, friendsByKey
+end
+
+local function IsBlizzardFriend(ckey)
+    local _, byKey = CachedFriends()
+    return ckey ~= nil and byKey[ckey] == true
 end
 
 -- May this character ask us things / invite us?
@@ -194,7 +210,17 @@ local function Trusted(ckey, id)
     return ns.IsListedChar(ckey) or ns.IsListedId(id) or IsBlizzardFriend(ckey)
 end
 
-local function UpdatePicker() end -- replaced once the picker exists
+local function UpdatePickerNow() end -- replaced once the picker exists
+-- Answers arrive one by one: a burst of them redraws the picker once, on the next frame.
+local pickerQueued = false
+local function UpdatePicker()
+    if pickerQueued then return end
+    pickerQueued = true
+    ns.After(0, function()
+        pickerQueued = false
+        UpdatePickerNow()
+    end)
+end
 
 local function SendInvites(p)
     p.invitePending, p.inviteSentAt = true, time()
@@ -370,20 +396,21 @@ local function CreatePicker(anchor)
     anchor:HookScript("OnHide", function() if picker then picker:Hide() end end)
     picker:SetScript("OnShow", function() ns.Guard("Friends list", function()
         -- ask everyone shown whether they have the addon (answers tick the rows as they come in)
-        for _, f in ipairs(BlizzardFriends()) do
+        friendsCache = nil -- opening the picker always reads the list fresh
+        for _, f in ipairs(CachedFriends()) do
             if f.online and not ns.IsListedChar(f.key) and not hasAddon[f.key] then
                 probed[f.key] = true
                 ns.SendHeader(f.full, "Q")
             end
         end
-        UpdatePicker()
+        UpdatePickerNow()
     end) end)
 end
 
-UpdatePicker = function()
+UpdatePickerNow = function()
     if not (picker and picker:IsShown()) then return end
     local list = {}
-    for _, f in ipairs(BlizzardFriends()) do
+    for _, f in ipairs(CachedFriends()) do
         if not ns.IsListedChar(f.key) then
             list[#list + 1] = f
         end

@@ -164,7 +164,10 @@ local function OnEvent(self, event, ...)
         ns.BroadcastSoon(STATE_DELAY[event])
     elseif IS_DETAIL[event] or IS_QUEST[event] then
         if IS_DETAIL[event] then ns.BroadcastDetailsSoon() end
-        if IS_QUEST[event] then ns.BroadcastQuestsSoon() end
+        if IS_QUEST[event] then
+            ns.QuestsChanged()
+            ns.BroadcastQuestsSoon()
+        end
     elseif event == "PLAYER_ENTERING_WORLD" then
         self:UnregisterEvent("PLAYER_ENTERING_WORLD")
         ns.After(0, ns.WriteBindingLabels) -- a timer runs after every PLAYER_ENTERING_WORLD handler
