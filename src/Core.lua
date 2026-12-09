@@ -76,7 +76,10 @@ local function LowerCodepoint(cp)
     return cp
 end
 
-local function Lower(s)
+-- Names are lowered all the time (every key, every sort, every typed letter): plain ASCII takes the fast built-in
+-- path, and results are remembered (the cache is emptied when it grows, so it never holds more than a few hundred).
+local lowerCache, lowerCount = {}, 0
+local function LowerUTF8(s)
     -- (no zero byte in the pattern: WoW's Lua 5.1 cannot read one there; names never contain it)
     return (s:gsub("[\1-\127\194-\244][\128-\191]*", function(ch)
         local b1, b2 = ch:byte(1, 2)
@@ -88,6 +91,18 @@ local function Lower(s)
         end
         return ch
     end))
+end
+
+local function Lower(s)
+    local hit = lowerCache[s]
+    if hit then return hit end
+    local out = s:find("[\128-\255]") and LowerUTF8(s) or s:lower()
+    if lowerCount >= 500 then
+        lowerCache, lowerCount = {}, 0
+    end
+    lowerCache[s] = out
+    lowerCount = lowerCount + 1
+    return out
 end
 
 -- First letter upper-case (ASCII only), the rest as typed: the server finds names case-insensitively anyway.
@@ -277,11 +292,16 @@ local function Truncate(s, maxBytes)
 end
 
 local CLASS_FALLBACK = { r = 0.9, g = 0.9, b = 0.9 }
+local hexCache = setmetatable({}, { __mode = "k" }) -- color table -> "ffrrggbb" (a recolored table gets a new entry)
 local function ClassColorHex(class)
     local colors = CUSTOM_CLASS_COLORS or RAID_CLASS_COLORS
     local c = class and colors and colors[class] or CLASS_FALLBACK
-    return string.format("ff%02x%02x%02x", math.floor(c.r * 255 + 0.5), math.floor(c.g * 255 + 0.5),
+    local hit = hexCache[c]
+    if hit and hit.r == c.r and hit.g == c.g and hit.b == c.b then return hit.hex end
+    local hex = string.format("ff%02x%02x%02x", math.floor(c.r * 255 + 0.5), math.floor(c.g * 255 + 0.5),
         math.floor(c.b * 255 + 0.5))
+    hexCache[c] = { r = c.r, g = c.g, b = c.b, hex = hex }
+    return hex
 end
 
 local function ColorName(text, class)

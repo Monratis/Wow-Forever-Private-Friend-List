@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.1.13
+
+- Performance: the list window and minimap text are redrawn once per frame instead of once per friend's message
+  (a heartbeat or login check no longer rebuilds and re-sorts the whole list for every answer).
+- Performance: faster name lower-casing (plain ASCII fast path and a small cache), sorting without work inside the
+  comparison, no repeated name keys in the send queue, class colors cached.
+- Performance: name suggestions no longer read the whole guild roster and Battle.net list on every typed letter.
+
 ## 1.3.1.12
 
 - Release fix: 1.3.1.9 - 1.3.1.11 did not reach CurseForge because of a failed build check. This version
