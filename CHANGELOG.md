@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.1.14
+
+- Performance: the Battle.net friend list is read once for a burst of messages instead of once per message (the
+  "from friends" picker re-read the whole list for every "has addon" answer, and so did every message from a
+  stranger); the picker redraws once per frame.
+- Performance: our quest log is read again only when a quest is taken, dropped or turned in (or after a few
+  seconds), not for every friend's quest list and every row tooltip.
+- Performance: class names from Battle.net are turned into class tokens with a lookup table; list rows are only
+  re-anchored when their position changes.
+
 ## 1.3.1.13
 
 - Performance: the list window and minimap text are redrawn once per frame instead of once per friend's message
