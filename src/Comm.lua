@@ -241,7 +241,7 @@ Pump = function()
         pumping = false
         return
     end
-    local ckey = CharKey(item.target)
+    local ckey = item.ckey
     lastSent[ckey] = GetTime()
     local text = type(item.text) == "function" and item.text() or item.text -- built at send time: always fresh
     if not text then
@@ -273,7 +273,7 @@ local function Send(target, kind, text, want)
     local ckey = CharKey(target)
     if not ckey or ckey == CharKey(ns.MyFullName()) then return end
     for _, item in ipairs(queue) do
-        if item.kind == kind and CharKey(item.target) == ckey then
+        if item.kind == kind and item.ckey == ckey then
             item.target = ns.BetterName(item.target, target)
             item.want = item.want or want
             if kind == "S" then
@@ -282,7 +282,7 @@ local function Send(target, kind, text, want)
             return
         end
     end
-    local item = { target = target, kind = kind, want = want }
+    local item = { target = target, ckey = ckey, kind = kind, want = want }
     if kind == "S" then
         item.text = function() return MyState(item.want) end
     elseif kind == "D" then
@@ -399,7 +399,8 @@ local function OnAddonMessage(prefix, text, channel, sender)
         return
     end
     local full = ns.FullName(sender)
-    if not full or CharKey(full) == CharKey(ns.MyFullName()) then
+    local senderKey = full and CharKey(full)
+    if not senderKey or senderKey == CharKey(ns.MyFullName()) then
         return
     end
     local f = Split(text)
@@ -413,7 +414,7 @@ local function OnAddonMessage(prefix, text, channel, sender)
         if f[13] == "1" then
             Send(full, "S", nil, false)
         end
-        local ckey = CharKey(full)
+        local ckey = senderKey
         if needDetails and GetTime() - (askedDetails[ckey] or -DETAILS_RETRY) >= DETAILS_RETRY then
             askedDetails[ckey] = GetTime()
             SendHeader(full, "R")
@@ -428,7 +429,7 @@ local function OnAddonMessage(prefix, text, channel, sender)
         end
         ns.OnQuests(full, { id = id, ids = ids })
     elseif kind == "R" then
-        if ns.IsListedChar(CharKey(full)) or ns.IsListedId(id) then
+        if ns.IsListedChar(senderKey) or ns.IsListedId(id) then
             Send(full, "D")
             Send(full, "W")
         end
@@ -442,7 +443,7 @@ local function OnAddonMessage(prefix, text, channel, sender)
         end
     elseif kind == "I" then
         ns.OnInvite(full, id, f[4] or "")
-        if ns.IsListedChar(CharKey(full)) then
+        if ns.IsListedChar(senderKey) then
             CheckVersion(full, f[5])
         end
     end

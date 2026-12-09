@@ -153,7 +153,7 @@ local function Refresh(pkey)
         Notify(p, "noteNotes", L("n_note", who, now.note), status, true)
     end
     shown[pkey] = now
-    if ns.UpdateUI then ns.UpdateUI() end
+    if ns.UpdateUISoon then ns.UpdateUISoon() end
 end
 
 local function RefreshAll()
@@ -239,7 +239,7 @@ local function Remove(pkey)
     if p.id then idIndex[p.id] = nil end
     People()[pkey] = nil
     shown[pkey] = nil
-    if ns.UpdateUI then ns.UpdateUI() end
+    if ns.UpdateUISoon then ns.UpdateUISoon() end
 end
 
 -- Finds the person a message from `senderFull` belongs to (by character, else by account id: a new alt), links the
@@ -339,7 +339,7 @@ local function OnQuests(senderFull, d)
     if #fresh > 0 and ns.IsPresent(c.status) then
         Notify(p, "questNotes", L("n_quest_shared", PersonName(p), table.concat(fresh, ", ")), "online", true)
     end
-    if ns.UpdateUI then ns.UpdateUI() end
+    if ns.UpdateUISoon then ns.UpdateUISoon() end
 end
 
 local function MarkOffline(ckey, fromLeave)
@@ -424,6 +424,11 @@ end
 
 -- Rows for the window / tooltip: present people first, then by name.
 local ORDER = { online = 1, afk = 2, dnd = 3, silent = 4, unknown = 5, offline = 6 }
+local function SortRows(a, b)
+    if a.order ~= b.order then return a.order < b.order end
+    if a.sortName ~= b.sortName then return a.sortName < b.sortName end
+    return a.key < b.key -- same name twice: still a stable order
+end
 local function Rows()
     if ns.demoRows then return ns.demoRows end -- /pfl demo: a sample list, nothing of the real one is touched
     local rows = {}
@@ -433,13 +438,12 @@ local function Rows()
         if not (IsPresent(status) or status == "silent") then
             shownKey = p.lastChar and p.chars[p.lastChar] and p.lastChar or nil -- offline: the last character seen
         end
-        rows[#rows + 1] = { key = pkey, person = p, name = PersonName(p), status = status, charKey = ckey,
-            char = shownKey and CharInfo(p, shownKey) or nil, note = p.note }
+        local name = PersonName(p)
+        rows[#rows + 1] = { key = pkey, person = p, name = name, status = status, charKey = ckey,
+            char = shownKey and CharInfo(p, shownKey) or nil, note = p.note, order = ORDER[status] or 9,
+            sortName = ns.Lower(name) }
     end
-    table.sort(rows, function(a, b)
-        if ORDER[a.status] ~= ORDER[b.status] then return ORDER[a.status] < ORDER[b.status] end
-        return ns.Lower(a.name) < ns.Lower(b.name)
-    end)
+    table.sort(rows, SortRows)
     return rows
 end
 
@@ -471,7 +475,7 @@ ns.SetLabel = function(pkey, label)
     if not p then return end
     label = type(label) == "string" and label:gsub("^%s+", ""):gsub("%s+$", "") or ""
     p.label = label ~= "" and label or nil
-    if ns.UpdateUI then ns.UpdateUI() end
+    if ns.UpdateUISoon then ns.UpdateUISoon() end
 end
 ns.SetMuted = function(pkey, muted) if People()[pkey] then People()[pkey].muted = muted or nil end end
 ns.OnState = OnState

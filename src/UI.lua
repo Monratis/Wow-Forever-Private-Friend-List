@@ -739,7 +739,20 @@ local function ToggleWindow()
     end
 end
 
+-- Roster changes (every state message, every person of a RefreshAll) ask for a redraw; many of them in one frame
+-- end up as a single rebuild of the list and the minimap text on the next frame.
+local uiQueued = false
+local function UpdateUISoon()
+    if uiQueued then return end
+    uiQueued = true
+    ns.After(0, function()
+        uiQueued = false
+        UpdateUI()
+    end)
+end
+
 ns.UpdateUI = UpdateUI
+ns.UpdateUISoon = UpdateUISoon
 ns.ShowWindow = ShowWindow
 ns.ToggleWindow = ToggleWindow
 ns.EnsureWindow = EnsureWindow

@@ -6,6 +6,7 @@ local _, ns = ...
 local L, CharKey, FullName, Theme, W = ns.L, ns.CharKey, ns.FullName, ns.Theme, ns.W
 
 local MAX_SHOWN = 8
+local cached, cachedAt -- see Candidates
 local MAX_RECENT = 20
 local ROW_H = 20
 
@@ -46,10 +47,16 @@ local function RememberWhisper(name)
     end
     table.insert(list, 1, full)
     while #list > MAX_RECENT do table.remove(list) end
+    cached = nil
 end
 
--- ----- every character we could suggest: { full, key, label, source, online, class } -----
+-- ----- every character we could suggest: { full, key, label, source, online, class, lname, llabel } -----
+-- Building the list reads the whole Battle.net list and guild roster, so while someone types it is reused for a
+-- moment instead of being rebuilt on every letter (adding a person or a new whisper starts it over).
+local CANDIDATE_TTL = 3
 local function Candidates()
+    local now = GetTime and GetTime() or 0
+    if cached and cachedAt and now - cachedAt < CANDIDATE_TTL then return cached end
     local out, seen = {}, {}
     local me = CharKey(ns.MyFullName())
     local function add(name, source, label, online, class)
@@ -58,8 +65,10 @@ local function Candidates()
         local ckey = CharKey(full)
         if not ckey or ckey == me or seen[ckey] or ns.IsListedChar(ckey) then return end
         seen[ckey] = true
-        out[#out + 1] = { full = full, key = ckey, label = Plain(label) and label or nil, source = source,
-            online = online and true or false, class = class }
+        label = Plain(label) and label or nil
+        out[#out + 1] = { full = full, key = ckey, label = label, source = source,
+            online = online and true or false, class = class, lname = ns.Lower(ns.ShortName(full)),
+            llabel = label and ns.Lower(label) or "" }
     end
 
     for _, f in ipairs(ns.BlizzardFriends()) do
@@ -88,7 +97,12 @@ local function Candidates()
     for _, name in ipairs(type(ns.db.recent) == "table" and ns.db.recent or {}) do
         add(name, "recent")
     end
+    cached, cachedAt = out, now
     return out
+end
+
+local function ForgetCandidates()
+    cached, cachedAt = nil, nil
 end
 
 -- Matches for what was typed (start of the name first, then anywhere in the name or the Battle.net name), online
@@ -97,10 +111,11 @@ local function Matches(text)
     local typed = ns.Lower((text or ""):gsub("^%s+", ""):gsub("%s+$", ""))
     local scored = {}
     for _, c in ipairs(Candidates()) do
-        local name = ns.Lower(ns.ShortName(c.full))
-        local label = c.label and ns.Lower(c.label) or ""
+        local name, label = c.lname, c.llabel
         local score
-        if typed == "" then
+        if ns.IsListedChar(c.key) then
+            score = nil -- added while the list was kept
+        elseif typed == "" then
             score = 3
         elseif name:sub(1, #typed) == typed or label:sub(1, #typed) == typed then
             score = 1
@@ -129,13 +144,13 @@ end
 local function Resolve(text)
     text = type(text) == "string" and text:gsub("^%s+", ""):gsub("%s+$", "") or ""
     if text == "" then return text end
-    local typed = ns.Lower(text)
+    local typed, typedKey = ns.Lower(text), CharKey(text)
     local byLabel
     for _, c in ipairs(Candidates()) do
-        if ns.Lower(ns.ShortName(c.full)) == typed or c.key == CharKey(text) then
+        if c.lname == typed or c.key == typedKey then
             return c.full -- the known spelling, with the surname
         end
-        if c.label and ns.Lower(c.label) == typed and c.online then byLabel = byLabel or c.full end
+        if c.label and c.llabel == typed and c.online then byLabel = byLabel or c.full end
     end
     return byLabel or text
 end
@@ -223,6 +238,7 @@ local function Attach(box, onPick)
     end)
     box:HookScript("OnEditFocusGained", function()
         list.selected = 0
+        ForgetCandidates() -- a fresh look at who is online when typing starts
         ns.Guard("Suggestions", Update)
     end)
     box:HookScript("OnEditFocusLost", function()
