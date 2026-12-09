@@ -159,7 +159,8 @@ local function OnEvent(self, event, ...)
     elseif event == "CHAT_MSG_SYSTEM" then
         ns.OnSystemMessage((...))
     elseif event == "PLAYER_FLAGS_CHANGED" then
-        if ... == "player" then ns.BroadcastSoon() end
+        local unit = ...
+        if not ns.IsSecret(unit) and unit == "player" then ns.BroadcastSoon() end
     elseif STATE_DELAY[event] then
         ns.BroadcastSoon(STATE_DELAY[event])
     elseif IS_DETAIL[event] or IS_QUEST[event] then

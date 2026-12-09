@@ -34,6 +34,7 @@ local function BuildSettings(parent)
     local function Shared()
         ns.BroadcastSoon()
         ns.BroadcastDetailsSoon()
+        ns.BroadcastQuestsSoon()
     end
 
     -- ----- left: notifications -----

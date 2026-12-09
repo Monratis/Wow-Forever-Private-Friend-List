@@ -165,7 +165,12 @@ local function ShowToast(text, status)
 end
 
 local SOUND_FALLBACK = 18019 -- the Battle.net friend toast sound
-local function PlayNotifySound()
+local SOUND_GAP = 3 -- seconds: a burst of news (everyone answering right after our login) plays the sound once
+local lastSound
+local function PlayNotifySound(always)
+    local now = GetTime()
+    if not always and lastSound and now - lastSound < SOUND_GAP then return end
+    lastSound = now
     local id = SOUNDKIT and SOUNDKIT.UI_BNET_TOAST or SOUND_FALLBACK
     pcall(PlaySound, id, "Master")
 end
@@ -189,7 +194,7 @@ end
 local function TestToast()
     ShowToast(L("n_online", "Kaelen", ns.ColorName("Kaelen", "ROGUE") .. " (" .. L("lv", 60) .. ") - Orgrimmar"),
         "online")
-    if ns.db.sound then PlayNotifySound() end
+    if ns.db.sound then PlayNotifySound(true) end
 end
 
 ns.Notify = Notify

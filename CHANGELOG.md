@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.1.15
+
+- Fix (privacy): turning "share my quests" off now clears our quest list at friends right away; before, they kept
+  seeing the last list they had been sent. Switching any sharing option now also sends the quest list.
+- Notifications: a burst of news (everyone already online answering right after login) plays the sound once instead
+  of once per friend; every notice still shows as a pop-up and in chat.
+- Fix: PLAYER_FLAGS_CHANGED no longer compares a hidden (secret) unit value.
+
 ## 1.3.1.14
 
 - Performance: the Battle.net friend list is read once for a burst of messages instead of once per message (the
