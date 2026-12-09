@@ -1,6 +1,6 @@
--- Private Friends List: translations. Texts follow the language chosen in the settings: Polish by default (the game has
--- no Polish client, so the game's language cannot tell), or "auto" = the game's language. Missing texts fall back to
--- English. Usage: L("id") or L("id", a, b) for a format string. Same layout as in Who Won That.
+-- Private Friends List: translations. Texts follow the language chosen in the settings: English by default, or
+-- "auto" = the game's language (the game has no Polish client, so Polish is only ever a choice). Missing texts fall
+-- back to English. Usage: L("id") or L("id", a, b) for a format string. Same layout as in Who Won That.
 local _, ns = ...
 
 ns.locales = {} -- [locale] = { id = text, ... }, filled by src/locales/*.lua; enUS is the complete base

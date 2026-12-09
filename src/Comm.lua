@@ -191,10 +191,10 @@ local function MyDetails()
         ilvl, Field(profs, 70), Field(db.me.note, 80), Field(attunes, 8) }, "~")
 end
 
--- Our quests as one message, or nil when we do not share them.
+-- Our quests as one message. Not shared: an empty list, so friends also forget what they were sent before.
 local function MyQuests()
-    if not ns.db.shareQuests then return nil end
-    return table.concat({ "W", ns.PROTOCOL, Field(ns.db.me.id), table.concat(ns.MyQuestIDs(), ",") }, "~")
+    local ids = ns.db.shareQuests and table.concat(ns.MyQuestIDs(), ",") or ""
+    return table.concat({ "W", ns.PROTOCOL, Field(ns.db.me.id), ids }, "~")
 end
 
 -- ----- sending -----
@@ -350,7 +350,7 @@ local function BroadcastQuestsSoon()
     After(5, function()
         questsPending = false
         local q = MyQuests()
-        if not q or q == lastQuests then return end
+        if q == lastQuests then return end
         lastQuests = q
         for _, entry in ipairs(ns.PresentChars()) do
             Send(entry[2], "W")

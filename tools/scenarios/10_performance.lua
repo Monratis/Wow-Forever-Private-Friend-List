@@ -67,4 +67,17 @@ return {
         t.ok(scans <= 2, "Battle.net list read " .. scans .. " times for 3 answers")
         me.env.BNGetNumFriends = real
     end },
+
+    { "a burst of notices plays the sound once, later news plays it again", function(w, t)
+        local me = w:login("me", "Monra")
+        local before = me.sounds or 0
+        me.ns.Notify("one", "online")
+        me.ns.Notify("two", "online")
+        me.ns.Notify("three", "online")
+        t.eq((me.sounds or 0) - before, 1, "one sound for the burst")
+        t.has(me:chatText(), "three", "every notice still reaches the chat")
+        w:advance(4)
+        me.ns.Notify("four", "online")
+        t.eq((me.sounds or 0) - before, 2, "sound again after a pause")
+    end },
 }

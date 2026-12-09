@@ -196,4 +196,32 @@ return {
         t.has(all, "Quest 300", "quest I finished listed as help")
         t.ok(not all:find("Quest 400", 1, true), "unrelated quest not shown")
     end },
+
+    { "turning quest sharing off clears our quests at friends", function(w, t)
+        local me = w:login("me", "Monra", { class = "MAGE" })
+        me.log = { 200 }
+        me:slash("/pfl add Kaelen")
+        w:advance(20)
+        local luk = w:login("luk", "Kaelen", { class = "ROGUE" })
+        luk.log = { 200, 300 }
+        luk:slash("/pfl add Monra")
+        w:advance(30)
+        local function tip()
+            local text = {}
+            for _, l in ipairs(me.ns.RowTooltipLines(me:row("Kaelen"))) do
+                text[#text + 1] = tostring(l[1]) .. tostring(l[2] or "")
+            end
+            return table.concat(text, " | ")
+        end
+        t.has(tip(), "Quest 200", "shared while on")
+        -- the settings checkbox: save, then tell friends
+        luk.env.PrivateFriendsListDB.shareQuests = false
+        luk.ns.BroadcastQuestsSoon()
+        w:advance(10)
+        t.lacks(tip(), "Quest 200", "friend's quests gone after they stop sharing")
+        luk.env.PrivateFriendsListDB.shareQuests = true
+        luk.ns.BroadcastQuestsSoon()
+        w:advance(10)
+        t.has(tip(), "Quest 200", "back when sharing again")
+    end },
 }
