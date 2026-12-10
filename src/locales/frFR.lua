@@ -69,6 +69,7 @@ ns.locales.frFR = {
     menu_label = "Nom sur votre liste :",
     menu_notify = "Notifications pour cette personne",
     menu_whisper = "Chuchoter",
+    whisper_moved = "%s joue maintenant %s - vos chuchotements y vont.",
     menu_invite = "Inviter dans le groupe",
     menu_remove = "Retirer",
     menu_sure = "Sûr ?",

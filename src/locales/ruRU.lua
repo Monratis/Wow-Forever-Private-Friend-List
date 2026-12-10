@@ -69,6 +69,7 @@ ns.locales.ruRU = {
     menu_label = "Имя в вашем списке:",
     menu_notify = "Уведомления об этом человеке",
     menu_whisper = "Шепнуть",
+    whisper_moved = "%s теперь играет за %s - ваш шёпот уходит туда.",
     menu_invite = "Пригласить в группу",
     menu_remove = "Удалить",
     menu_sure = "Точно?",

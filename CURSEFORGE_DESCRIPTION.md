@@ -12,6 +12,10 @@ Alts are recognised on their own: when a friend logs in on another character, th
 
 By default only the things that matter: a friend logs in, logs off or switches characters. A small pop-up on screen, a line in chat only you see, and a sound. AFK, level ups, zone and note changes can be switched on in the settings.
 
+## Conversations across characters
+
+A whisper to a friend's old character goes to the one they play now, and after you switch characters /r still answers the friend you were talking to.
+
 ## Adding friends
 
 - Click the name box: it lists your Battle.net friends playing WoW Forever, your character friend list, your guild, your group and people you whispered recently. Type to narrow it down.
