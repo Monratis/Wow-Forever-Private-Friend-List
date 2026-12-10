@@ -422,6 +422,37 @@ local function AbsentChars()
     return out
 end
 
+-- The listed character a whisper target names: its key, or (a lone first name on Forever, a short name elsewhere)
+-- the one listed character it can only mean.
+local function ListedCharOf(target)
+    local ckey = CharKey(target)
+    if ckey and charIndex[ckey] then return ckey end
+    local typed = ns.Lower((tostring(target):gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " ")))
+    local found
+    for key, pkey in pairs(charIndex) do
+        local info = People()[pkey].chars[key]
+        local full = info and info.name or key
+        local short = ns.Lower(ShortName(full))
+        if typed == short or typed == ns.Lower(DisplayName(full)) or typed == short:match("^(%S+)") then
+            if found and found ~= key then return nil end -- two characters fit: do not guess
+            found = key
+        end
+    end
+    return found
+end
+
+-- A whisper to a listed character that is not in game, while the same friend plays another one right now: that
+-- other character (key and full name), so the conversation follows the friend. Nil = leave the whisper alone.
+local function SwitchedChar(target)
+    local ckey = ListedCharOf(target)
+    if not ckey or LiveOf(ckey).status == "online" then return nil end
+    local pkey = charIndex[ckey]
+    local _, nowKey, now = PersonState(pkey)
+    if not nowKey or nowKey == ckey or not now or now.status ~= "online" then return nil end
+    local p = People()[pkey]
+    return nowKey, p.chars[nowKey].name or nowKey, p, ckey
+end
+
 -- Rows for the window / tooltip: present people first, then by name.
 local ORDER = { online = 1, afk = 2, dnd = 3, silent = 4, unknown = 5, offline = 6 }
 local function SortRows(a, b)
@@ -497,3 +528,5 @@ ns.IsListedChar = function(ckey) return ckey ~= nil and charIndex[ckey] ~= nil e
 ns.IsListedId = function(id) return type(id) == "string" and id ~= "" and idIndex[id] ~= nil end
 ns.RefreshAll = RefreshAll
 ns.IsPresent = IsPresent
+ns.ListedCharOf = ListedCharOf
+ns.SwitchedChar = SwitchedChar

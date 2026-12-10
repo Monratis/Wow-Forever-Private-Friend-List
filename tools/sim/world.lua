@@ -296,6 +296,22 @@ function World:login(accountName, charName, opts)
     env.Enum = { SendAddonMessageResult = RESULT }
     env.SlashCmdList = {}
     env.ChatFrame_SendTell = function(name) client.tellTarget = name end
+    -- the chat box hook for addons (fired right before a typed message is sent) and the reply-target list
+    client.callbacks = {}
+    env.EventRegistry = { RegisterCallback = function(_, event, fn, owner)
+        client.callbacks[event] = client.callbacks[event] or {}
+        table.insert(client.callbacks[event], { fn = fn, owner = owner })
+    end }
+    client.lastTells = {} -- newest first, like the game's chatEditLastTell (cleared on every login)
+    env.ChatFrameUtil = {
+        SetLastTellTarget = function(target, chatType)
+            for i = #client.lastTells, 1, -1 do
+                if client.lastTells[i]:lower() == target:lower() then table.remove(client.lastTells, i) end
+            end
+            table.insert(client.lastTells, 1, target)
+        end,
+        GetLastTellTarget = function() return client.lastTells[1], client.lastTells[1] and "WHISPER" end,
+    }
     env.C_PartyInfo = { InviteUnit = function(name) client.invited = name end }
 
     -- Battle.net friends = other accounts (World:befriend); an account that appears offline shows as offline
@@ -477,6 +493,40 @@ function Client.type(client, box, text)
     box:SetText(text)
     local h = box:GetScript("OnTextChanged")
     if h then h(box, true) end
+end
+-- The player sends a whisper from the chat box: to a name, or "/r" (the newest reply target). The addon's pre-send
+-- hook runs first and may change the target; the server delivers it to an online character or answers "No player
+-- named ...". Returns the name the whisper finally went to.
+function Client.whisper(client, target, text)
+    if target == "/r" then target = client.lastTells[1] end
+    assert(target, "nobody to reply to")
+    local box = { chatType = "WHISPER", tellTarget = target }
+    function box:GetChatType() return self.chatType end
+    function box:GetTellTarget() return self.tellTarget end
+    function box:SetTellTarget(t) self.tellTarget = t end
+    for _, cb in ipairs(client.callbacks["ChatFrame.OnEditBoxPreSendText"] or {}) do cb.fn(cb.owner, box) end
+    local to = box.tellTarget
+    client.env.ChatFrameUtil.SetLastTellTarget(to, "WHISPER")
+    local world = client.world
+    local other = world.online[lower(to)]
+    if not other and not world.regional and not to:find("-", 1, true) then
+        other = world.online[lower(to .. "-" .. client.realm)] -- a name on our own realm
+    end
+    if not other and world.regional then
+        for key, c in pairs(world.online) do
+            if not to:find("-", 1, true) and key:match("^([^%-]+)") == lower(to) then other = c end
+        end
+    end
+    client.whispers = client.whispers or {}
+    client.whispers[#client.whispers + 1] = { to = to, text = text, delivered = other ~= nil }
+    if other then
+        client:fire("CHAT_MSG_WHISPER_INFORM", text, other.full)
+        other.env.ChatFrameUtil.SetLastTellTarget(client.full, "WHISPER")
+        other:fire("CHAT_MSG_WHISPER", text, client.full)
+    else
+        client:fire("CHAT_MSG_SYSTEM", OFFLINE_FMT:format(to))
+    end
+    return to, other ~= nil
 end
 function Client.chatText(client) return table.concat(client.chat, "\n") end
 -- All text of the addon's frames that are visible on screen right now (a frame and all its parents shown).

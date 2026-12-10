@@ -133,6 +133,7 @@ local function OnEvent(self, event, ...)
             self:RegisterEvent("PLAYER_ENTERING_WORLD")
         end
         ns.WatchFriendsList()
+        ns.StartWhispers()
         ns.Diagnose()
         if ns.StartComm() then
             for _, ev in ipairs(STATE_EVENTS) do pcall(self.RegisterEvent, self, ev) end
@@ -156,6 +157,7 @@ local function OnEvent(self, event, ...)
     elseif event == "CHAT_MSG_WHISPER" or event == "CHAT_MSG_WHISPER_INFORM" then
         local _, who = ...
         ns.RememberWhisper(who)
+        ns.NoteTell(who)
     elseif event == "CHAT_MSG_SYSTEM" then
         ns.OnSystemMessage((...))
     elseif event == "PLAYER_FLAGS_CHANGED" then

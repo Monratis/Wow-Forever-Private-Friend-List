@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.1.16
+
+- Whispers follow a friend who switched characters: a whisper to their old character (the open whisper box, /r,
+  the reply key, /w) goes to the character they play now, with one line in chat saying so.
+- After you switch characters, /r and the reply key still answer the friend you were talking to (friends from the
+  list whispered in the last 30 minutes).
+
 ## 1.3.1.15
 
 - Fix (privacy): turning "share my quests" off now clears our quest list at friends right away; before, they kept

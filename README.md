@@ -77,6 +77,13 @@ change the Battle.net status. Offline is detected from the send result / the ser
   picks someone. A Battle.net name (e.g. `Kasia`) finds that friend's character. `/pfl add Name` works too.
 - Someone who is offline gets the invitation when they log in (it is sent again until they answer).
 
+## Conversations across characters
+
+- A whisper to a friend's old character (the open whisper box, /r, the reply key, /w) goes to the character they
+  play now; one line in chat says so.
+- After you switch characters, /r and the reply key still answer the friend you were talking to (friends from the
+  list whispered in the last 30 minutes).
+
 ## Privacy
 
 - Your status and details go only to characters on your list. Strangers get no answer at all.
