@@ -38,4 +38,31 @@ return {
         w:advance(70)
         t.eq(me:status("Kaelen"), "online")
     end },
+
+    { "a long list never runs into the game's message throttle", function(w, t)
+        local luk = busyFriend(w)
+        w:advance(120)
+        t.eq(luk.throttled or 0, 0, "every message went out on the first try")
+    end },
+
+    { "two quiet friends keep in touch with one question and one answer a minute", function(w, t)
+        local me = w:login("me", "Monra")
+        me:slash("/pfl add Kaelen")
+        local luk = w:login("luk", "Kaelen")
+        luk:slash("/pfl add Monra")
+        w:advance(60)
+        local before = #me.sent + #luk.sent
+        w:advance(600)
+        local sent = #me.sent + #luk.sent - before
+        t.ok(sent <= 22, "messages in 10 minutes: " .. sent)
+        t.eq(me:status("Kaelen"), "online")
+        t.eq(luk:status("Monra"), "online")
+        -- and a friend who stops answering is still noticed
+        luk.locked = true
+        w:advance(400)
+        t.eq(me:status("Kaelen"), "silent")
+        luk.locked = false
+        w:advance(70)
+        t.eq(me:status("Kaelen"), "online")
+    end },
 }

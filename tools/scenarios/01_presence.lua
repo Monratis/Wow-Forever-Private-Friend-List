@@ -82,7 +82,7 @@ return {
         local luk = w:login("luk", "Kaelen")
         w:advance(10)
         w:logout(luk, true)
-        w:advance(70)
+        w:advance(130) -- a friend who spoke lately is asked again within two minutes
         t.eq(me:status("Kaelen"), "offline")
         t.has(me:chatText(), "wylogował(a) się")
         t.lacks(me:chatText(), "No player named", "the system line must not reach the chat")
@@ -94,7 +94,7 @@ return {
         local luk = w:login("luk", "Kaelen")
         w:advance(10)
         w:logout(luk, true)
-        w:advance(70)
+        w:advance(130) -- a friend who spoke lately is asked again within two minutes
         t.eq(me:status("Kaelen"), "offline")
     end },
 

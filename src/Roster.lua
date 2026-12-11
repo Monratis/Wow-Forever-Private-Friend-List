@@ -289,6 +289,7 @@ local function OnState(senderFull, s)
     c.status, c.flags, c.xp = "online", s.flags or "", s.xp
     c.zone, c.subzone, c.inst, c.group = s.zone, s.subzone, s.inst, s.group
     c.seenAt = GetTime()
+    c.heardAt = c.seenAt -- the last time this character really spoke to us (seenAt also moves when it goes silent)
     c.leaveToken = nil
     c.pendingSince, c.missed = nil, 0
     -- one account plays one character at a time: any other character of this person is offline now
