@@ -29,12 +29,14 @@ local pumping = false
 local lastSent = {} -- charKey -> GetTime() of our last message to it
 local askedDetails = {} -- charKey -> GetTime() of our last R to it
 local notFoundPattern
+local lockedAt -- GetTime() when we last saw our own chat lockdown (answers sent to us then are lost)
 local lastStateCore, lastDetails, lastQuests
 
 local function Locked()
     if not (C_ChatInfo and C_ChatInfo.InChatMessagingLockdown) then return false end
     local ok, locked = pcall(C_ChatInfo.InChatMessagingLockdown)
     if not ok or ns.IsSecret(locked) then return false end
+    if locked then lockedAt = GetTime() end
     return locked and true or false
 end
 
@@ -223,7 +225,8 @@ local function WaitForAnswer(ckey)
     After(ANSWER_WAIT, function()
         if c.pendingSince == mark then
             c.pendingSince = nil
-            if not Locked() then
+            -- a lockdown on our side during the wait may have eaten the answer: that says nothing about them
+            if not Locked() and not (lockedAt and lockedAt >= mark) then
                 ns.OnNoAnswer(ckey)
             end
         end
@@ -268,16 +271,21 @@ Pump = function()
 end
 
 -- Queues a message to one character. A queued message of the same kind to the same character is merged into it.
-local function Send(target, kind, text, want)
+-- urgent (an answer someone waits for) goes to the front, so a long queue of our own never makes us look silent.
+local function Send(target, kind, text, want, urgent)
     if not ns.commReady then return end
     local ckey = CharKey(target)
     if not ckey or ckey == CharKey(ns.MyFullName()) then return end
-    for _, item in ipairs(queue) do
+    for i, item in ipairs(queue) do
         if item.kind == kind and item.ckey == ckey then
             item.target = ns.BetterName(item.target, target)
             item.want = item.want or want
             if kind == "S" then
                 item.text = function() return MyState(item.want) end
+            end
+            if urgent and i > 1 then
+                table.remove(queue, i)
+                table.insert(queue, 1, item)
             end
             return
         end
@@ -292,7 +300,11 @@ local function Send(target, kind, text, want)
     else
         item.text = text
     end
-    queue[#queue + 1] = item
+    if urgent then
+        table.insert(queue, 1, item)
+    else
+        queue[#queue + 1] = item
+    end
     if not pumping then
         pumping = true
         Pump()
@@ -412,7 +424,7 @@ local function OnAddonMessage(prefix, text, channel, sender)
         if not pkey then return end -- not on our list: no answer
         CheckVersion(full, f[14])
         if f[13] == "1" then
-            Send(full, "S", nil, false)
+            Send(full, "S", nil, false, true)
         end
         local ckey = senderKey
         if needDetails and GetTime() - (askedDetails[ckey] or -DETAILS_RETRY) >= DETAILS_RETRY then

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.1.17
+
+- Fix: friends no longer show "in game, not answering" for no reason. Answers to a "are you there?" now jump ahead
+  of everything else waiting to be sent, so a friend busy checking a long list (right after login, many alts) still
+  answers in time.
+- A friend already seen online is called "not answering" only after 5 minutes without a word (a boss fight blocks
+  addon messages), not after two missed checks; a chat lockdown on our own side no longer counts as their silence.
+
 ## 1.3.1.16
 
 - Whispers follow a friend who switched characters: a whisper to their old character (the open whisper box, /r,
