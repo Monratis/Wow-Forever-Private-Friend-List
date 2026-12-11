@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.1.18
+
+- Smoother, quieter communication: messages are paced to the game's addon message limit (a burst, then about one a
+  second), so none is refused and retried any more; answers still go first.
+- Half the background traffic: the once-a-minute "still there?" skips friends who spoke to us in the last
+  50 seconds, and every character uses a slightly different interval, so two friends no longer both ask and both
+  answer every minute. A friend whose game crashed (no goodbye) is now noticed within about two minutes.
+- Goodbyes at logout stay within the game's limit too.
+
 ## 1.3.1.17
 
 - Fix: friends no longer show "in game, not answering" for no reason. Answers to a "are you there?" now jump ahead

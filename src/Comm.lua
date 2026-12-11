@@ -17,9 +17,13 @@ local _, ns = ...
 
 local CharKey, After, Truncate = ns.CharKey, ns.After, ns.Truncate
 
-local SEND_SPACING = 0.7 -- seconds between our messages: stays below the per-prefix throttle (10 burst, 1/s)
+-- The game lets one prefix send a burst of 10 messages, then one a second. We keep our own count a little below
+-- that (and leave room for the goodbyes at logout), so a message is never refused and retried.
+local BURST, RATE = 7, 0.9 -- messages, messages per second
+local SEND_SPACING = 0.25 -- seconds between two messages even when the budget allows more
 local ANSWER_WAIT = 15 -- seconds to wait for an answer before deciding "in game but silent"
-local HEARTBEAT = 60 -- ask everyone we see online whether they are still there
+local HEARTBEAT = 60 -- about this often, ask everyone we see online whether they are still there...
+local HEARD_RECENTLY = 50 -- ...unless they spoke to us this recently (their own check or news): no need to ask
 local SLOW_CHECK = 300 -- ask everyone we do not see (finds a hello we missed, e.g. during a boss lockdown)
 local HIDE_WINDOW = 10 -- "No player named X" is hidden only if we whispered X this many seconds ago
 local DETAILS_RETRY = 60 -- do not ask the same character for its details more often than this
@@ -30,6 +34,14 @@ local lastSent = {} -- charKey -> GetTime() of our last message to it
 local askedDetails = {} -- charKey -> GetTime() of our last R to it
 local notFoundPattern
 local lockedAt -- GetTime() when we last saw our own chat lockdown (answers sent to us then are lost)
+local budget, budgetAt = BURST, 0 -- messages we may still send right now, and when that was worked out
+
+local function Budget()
+    local now = GetTime()
+    budget = math.min(BURST, budget + (now - budgetAt) * RATE)
+    budgetAt = now
+    return budget
+end
 local lastStateCore, lastDetails, lastQuests
 
 local function Locked()
@@ -239,11 +251,15 @@ Pump = function()
         After(5, Pump) -- a boss fight blocks addon messages; try again afterwards
         return
     end
-    local item = table.remove(queue, 1)
-    if not item then
+    if not queue[1] then
         pumping = false
         return
     end
+    if Budget() < 1 then
+        After((1 - budget) / RATE + 0.05, Pump) -- wait until the game takes the next one
+        return
+    end
+    local item = table.remove(queue, 1)
     local ckey = item.ckey
     lastSent[ckey] = GetTime()
     local text = type(item.text) == "function" and item.text() or item.text -- built at send time: always fresh
@@ -251,10 +267,12 @@ Pump = function()
         After(0, Pump)
         return
     end
+    budget = budget - 1
     local ok, result = pcall(C_ChatInfo.SendAddonMessage, ns.PREFIX, text, "WHISPER", ns.WhisperTarget(item.target))
-    if ok and IsThrottleResult(result) then
+    if ok and IsThrottleResult(result) then -- another sender used our prefix's budget: start counting again
+        budget = 0
         table.insert(queue, 1, item)
-        After(3, Pump)
+        After(2, Pump)
         return
     end
     if ok and IsLockdownResult(result) then
@@ -370,6 +388,25 @@ local function BroadcastQuestsSoon()
     end)
 end
 
+-- The regular "still there?": only to those who have not spoken to us lately. Both sides run it, so between two
+-- friends it settles to one question and one answer a minute instead of two of each. Every character uses its own
+-- interval (56-64 s, from its name), so two friends' checks drift apart instead of crossing every minute.
+local function HeartbeatInterval()
+    local name, sum = ns.MyFullName() or "", 0
+    for i = 1, #name do sum = sum + name:byte(i) * i end
+    return HEARTBEAT - 4 + sum % 9
+end
+
+local function Heartbeat()
+    local now = GetTime()
+    for _, entry in ipairs(ns.PresentChars()) do
+        local heard = ns.LiveOf(entry[1]).heardAt
+        if not heard or now - heard >= HEARD_RECENTLY then
+            Send(entry[2], "S", nil, true)
+        end
+    end
+end
+
 local function CheckEveryone()
     stateDue = nil
     stateToken = stateToken + 1
@@ -384,6 +421,10 @@ local function SayBye()
     if not ns.commReady or Locked() then return end
     local text = table.concat({ "B", ns.PROTOCOL, Field(ns.db.me.id) }, "~")
     for _, entry in ipairs(ns.PresentChars()) do
+        -- the goodbyes may also use the reserve we keep below the game's burst; past that the game would refuse
+        -- them anyway, and those friends notice by their next check
+        if Budget() < 1 - (10 - BURST) then break end
+        budget = budget - 1
         pcall(C_ChatInfo.SendAddonMessage, ns.PREFIX, text, "WHISPER", ns.WhisperTarget(entry[2]))
     end
 end
@@ -504,7 +545,7 @@ local function StartComm()
         ChatFrame_AddMessageEventFilter("CHAT_MSG_SYSTEM", ChatFilter)
     end
     if C_Timer and C_Timer.NewTicker then
-        C_Timer.NewTicker(HEARTBEAT, function() SendStateTo(ns.PresentChars(), true) end)
+        C_Timer.NewTicker(HeartbeatInterval(), Heartbeat)
         C_Timer.NewTicker(SLOW_CHECK, function()
             SendStateTo(ns.AbsentChars(), true)
             ns.ResendInvites()

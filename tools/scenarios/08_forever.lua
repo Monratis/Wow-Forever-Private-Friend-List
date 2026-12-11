@@ -23,7 +23,7 @@ return {
         t.ok(not targets["Braxigar Stonehoof"], "never to the spelling with a space")
         -- logging off without a bye is noticed; the server line names the full name and is hidden
         w:logout(brax, true)
-        w:advance(70)
+        w:advance(130) -- a friend who spoke lately is asked again within two minutes
         t.eq(me:status("Braxigar Stonehoof"), "offline")
         t.lacks(me:chatText(), "No player named")
         -- the window shows the name with a space

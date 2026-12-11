@@ -601,6 +601,16 @@ end
 function World:sendAddon(from, prefix, text, channel, target)
     if from.gone then return RESULT.Success end
     if from.locked then return RESULT.AddOnMessageLockdown end
+    -- the game's per-prefix throttle: a burst of 10, then one message a second
+    local bucket = from.bucket or { tokens = 10, at = self.now }
+    from.bucket = bucket
+    bucket.tokens = math.min(10, bucket.tokens + (self.now - bucket.at))
+    bucket.at = self.now
+    if bucket.tokens < 1 then
+        from.throttled = (from.throttled or 0) + 1
+        return RESULT.AddonMessageThrottle
+    end
+    bucket.tokens = bucket.tokens - 1
     assert(channel == "WHISPER", "only whispers expected, got " .. tostring(channel))
     assert(#text <= 255, "addon message longer than 255 bytes")
     from.sent[#from.sent + 1] = { prefix = prefix, text = text, target = target, t = self.now }
