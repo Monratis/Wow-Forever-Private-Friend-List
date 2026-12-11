@@ -8,6 +8,7 @@ local L, CharKey, FullName, Capitalize, ShortName, DisplayName = ns.L, ns.CharKe
     ns.ShortName, ns.DisplayName
 
 local LEAVE_GRACE = 15 -- seconds a "bye" waits before it counts: a /reload says bye and hello again right away
+local SILENT_AFTER = 300 -- an online character is called silent only after this long without a word (boss fights)
 
 local charIndex = {} -- charKey -> personKey
 local idIndex = {} -- account id -> personKey
@@ -378,7 +379,10 @@ local function OnNoAnswer(ckey)
     if not pkey then return end
     local c = LiveOf(ckey)
     c.missed = (c.missed or 0) + 1
-    if c.status == "unknown" or (c.status == "online" and c.missed >= 2) then
+    -- a logout says bye or bounces our whisper, so an online friend who only went quiet is still in game: a boss
+    -- fight (chat lockdown) or a busy moment. Call them silent only after a long time without a word.
+    local quietFor = GetTime() - (c.seenAt or 0)
+    if c.status == "unknown" or (c.status == "online" and c.missed >= 2 and quietFor >= SILENT_AFTER) then
         c.status = "silent"
         c.seenAt = GetTime()
         Refresh(pkey)
