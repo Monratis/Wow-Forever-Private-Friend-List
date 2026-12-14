@@ -528,7 +528,8 @@ function Client.whisper(client, target, text)
     end
     return to, other ~= nil
 end
-function Client.chatText(client) return table.concat(client.chat, "\n") end
+-- What the chat shows: links reduced to their visible text (client.chat keeps the raw lines).
+function Client.chatText(client) return (table.concat(client.chat, "\n"):gsub("|H.-|h(.-)|h", "%1")) end
 -- All text of the addon's frames that are visible on screen right now (a frame and all its parents shown).
 function Client.screen(client)
     local out = {}

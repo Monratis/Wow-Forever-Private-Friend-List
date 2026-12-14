@@ -38,7 +38,7 @@ local function OnPreSend(_, editBox)
     if editBox.UpdateHeader then pcall(editBox.UpdateHeader, editBox) end
     if told[oldKey] ~= nowKey then
         told[oldKey] = nowKey
-        ns.Print(L("whisper_moved", ns.PersonName(p), ns.DisplayName(nowName)))
+        ns.Print(L("whisper_moved", ns.PersonName(p), ns.PlayerLink(nowName, ns.DisplayName(nowName))))
     end
 end
 

@@ -265,8 +265,10 @@ local function CreateMenu()
         local ids = #helpable > 0 and helpable or shared
         if #ids > 0 then
             local names = {}
-            for i = 1, math.min(#ids, 3) do names[#names + 1] = ns.QuestTitle(ids[i]) end
-            ns.Print(L("help_started", ns.PersonName(ns.db.people[menu.pkey]), table.concat(names, ", ")))
+            for i = 1, math.min(#ids, 3) do names[#names + 1] = ns.QuestLink(ids[i]) end
+            local p = ns.db.people[menu.pkey]
+            local who = ns.PlayerLink(p.chars[ckey].name or ckey, ns.PersonName(p))
+            ns.Print(L("help_started", who, table.concat(names, ", ")))
             InvitePerson(menu.pkey)
             ns.OpenQuest(ids[1])
         end

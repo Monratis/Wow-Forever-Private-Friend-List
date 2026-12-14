@@ -197,6 +197,23 @@ return {
         t.ok(not all:find("Quest 400", 1, true), "unrelated quest not shown")
     end },
 
+    { "chat notices carry clickable quests and names, pop-ups keep plain quest names", function(w, t)
+        local me = w:login("me", "Monra")
+        me.log = { 100 }
+        me:slash("/pfl add Kaelen")
+        w:advance(20)
+        local luk = w:login("luk", "Kaelen")
+        luk.log = { 100 }
+        luk:slash("/pfl add Monra")
+        w:advance(40)
+        local chat = table.concat(me.chat, "\n")
+        t.has(chat, "|Hquest:100:", "quest link in the chat line")
+        t.has(chat, "Quest 100]|h|r")
+        t.has(chat, "|Hplayer:Kaelen|h", "name link in the chat line")
+        t.lacks(me.ns.lastNotice, "|Hquest:", "the pop-up text has no quest link")
+        t.eq(#me.errors, 0, table.concat(me.errors, "\n"))
+    end },
+
     { "turning quest sharing off clears our quests at friends", function(w, t)
         local me = w:login("me", "Monra", { class = "MAGE" })
         me.log = { 200 }

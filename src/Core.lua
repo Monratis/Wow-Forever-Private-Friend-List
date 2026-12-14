@@ -213,6 +213,12 @@ local function WhisperTarget(full)
     return full
 end
 
+-- A clickable character name for the chat (left click: whisper, right click: the game's menu). `text` is shown as it
+-- is; where links cannot be clicked (our pop-ups) it looks like plain text.
+local function PlayerLink(full, text)
+    return "|Hplayer:" .. WhisperTarget(full) .. "|h" .. text .. "|h"
+end
+
 -- How a name is shown: Forever "Braxigar Stonehoof"; elsewhere the name, plus the realm when it is not ours.
 local function DisplayName(full)
     full = tostring(full)
@@ -429,6 +435,7 @@ ns.Regional = Regional
 ns.UnitFullName = UnitFullName
 ns.MyFullName = MyFullName
 ns.DisplayName = DisplayName
+ns.PlayerLink = PlayerLink
 ns.Print = Print
 ns.After = After
 ns.Truncate = Truncate

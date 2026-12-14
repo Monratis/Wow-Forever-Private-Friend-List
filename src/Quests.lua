@@ -70,6 +70,36 @@ local function QuestTitle(id)
     return "#" .. tostring(id)
 end
 
+-- The level a quest is done at, nil when neither the game nor Questie's data knows (scaling quests are -1).
+local function QuestLevel(id)
+    local fn = C_QuestLog and C_QuestLog.GetQuestDifficultyLevel
+    if fn then
+        local ok, level = pcall(fn, id)
+        if ok and Plain(level) and type(level) == "number" and level > 0 then return level end
+    end
+    local qdb = _G.LibQuestieDB
+    if type(qdb) == "table" and type(qdb.Quest) == "table" and type(qdb.Quest.Get) == "function" then
+        local ok, level = pcall(qdb.Quest.Get, id, "questLevel")
+        if ok and Plain(level) and type(level) == "number" and level > 0 then return level end
+    end
+    return nil
+end
+
+-- A clickable quest for the chat: the game's quest link, shown as Quest Tracker Pro shows them ("[[12] Name]" in the
+-- difficulty color). A click opens the quest (Quest Tracker Pro's window when installed, else the game's tooltip).
+local function QuestLink(id)
+    local level = QuestLevel(id)
+    local title = QuestTitle(id)
+    if level then title = "[" .. level .. "] " .. title end
+    level = level or UnitLevel("player") or 1
+    local color = "ffffd100"
+    local c = GetQuestDifficultyColor and GetQuestDifficultyColor(level)
+    if c then
+        color = string.format("ff%02x%02x%02x", math.floor(c.r * 255), math.floor(c.g * 255), math.floor(c.b * 255))
+    end
+    return string.format("|c%s|Hquest:%d:%d|h[%s]|h|r", color, id, level, title)
+end
+
 -- What our quests have in common with a friend's list: quests we are both on, and quests they are on that we have
 -- finished already (we can help them).
 local function QuestRelations(theirs)
@@ -99,5 +129,6 @@ end
 ns.MyQuestIDs = MyQuestIDs
 ns.QuestsChanged = QuestsChanged
 ns.QuestTitle = QuestTitle
+ns.QuestLink = QuestLink
 ns.QuestRelations = QuestRelations
 ns.OpenQuest = OpenQuest
