@@ -84,7 +84,7 @@ end
 local function CharLabel(p, ckey)
     local info = p.chars[ckey]
     if not info then return "" end
-    local text = ns.ColorName(DisplayName(info.name or ckey), info.class)
+    local text = ns.PlayerLink(info.name or ckey, ns.ColorName(DisplayName(info.name or ckey), info.class))
     if info.level and info.level > 0 then
         text = text .. " (" .. L("lv", info.level) .. ")"
     end
@@ -102,9 +102,16 @@ local function CharInfo(p, ckey)
     }
 end
 
-local function Notify(p, setting, text, status, minor)
+-- The person's name in a notice: a link to the character they are on.
+local function PersonLink(p, ckey)
+    local info = ckey and p.chars[ckey]
+    if not info then return PersonName(p) end
+    return ns.PlayerLink(info.name or ckey, PersonName(p))
+end
+
+local function Notify(p, setting, text, status, minor, chatText)
     if p.muted or (setting and not ns.db[setting]) then return end
-    ns.Notify(text, status, minor)
+    ns.Notify(text, status, minor, chatText)
 end
 
 -- Compares what the person looks like now with what we last told the player, and notifies about the difference.
@@ -119,7 +126,7 @@ local function Refresh(pkey)
     local old = shown[pkey] or { status = "unknown" }
     local now = { status = status, char = ckey, level = info and info.level, zone = c and c.zone, note = p.note,
         announced = old.announced }
-    local who = PersonName(p)
+    local who = IsPresent(status) and PersonLink(p, ckey) or PersonName(p)
     if IsPresent(status) then
         if not old.announced then
             local where = now.zone and (" - " .. now.zone) or ""
@@ -302,7 +309,7 @@ local function OnState(senderFull, s)
     p.lastSeen, p.lastChar, p.lastZone = time(), ckey, s.zone
     p.invitePending, p.inviteSentAt = nil, nil -- they answered: they have us on their list
     if newChar then
-        Notify(p, "switchNotes", L("n_newchar", PersonName(p), CharLabel(p, ckey)), "online", true)
+        Notify(p, "switchNotes", L("n_newchar", PersonLink(p, ckey), CharLabel(p, ckey)), "online", true)
     end
     Refresh(pkey)
     return pkey, not c.gotDetails
@@ -335,11 +342,15 @@ local function OnQuests(senderFull, d)
     for _, id in ipairs(shared) do
         if not c.notedQuests[id] then
             c.notedQuests[id] = true
-            fresh[#fresh + 1] = ns.QuestTitle(id)
+            fresh[#fresh + 1] = id
         end
     end
     if #fresh > 0 and ns.IsPresent(c.status) then
-        Notify(p, "questNotes", L("n_quest_shared", PersonName(p), table.concat(fresh, ", ")), "online", true)
+        local titles, links = {}, {}
+        for i, id in ipairs(fresh) do titles[i], links[i] = ns.QuestTitle(id), ns.QuestLink(id) end
+        local who = PersonLink(p, ckey)
+        Notify(p, "questNotes", L("n_quest_shared", who, table.concat(titles, ", ")), "online", true,
+            L("n_quest_shared", who, table.concat(links, ", ")))
     end
     if ns.UpdateUISoon then ns.UpdateUISoon() end
 end

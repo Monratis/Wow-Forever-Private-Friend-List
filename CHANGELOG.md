@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1.19
+
+- Chat notices are clickable: quests ("is also on", "Helping ... with") are quest links with their level in the
+  difficulty color (with Quest Tracker Pro a click opens its quest window), and friend and character names open a
+  whisper.
+
 ## 1.3.1.18
 
 - Smoother, quieter communication: messages are paced to the game's addon message limit (a burst, then about one a

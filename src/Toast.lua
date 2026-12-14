@@ -175,12 +175,13 @@ local function PlayNotifySound(always)
     pcall(PlaySound, id, "Master")
 end
 
--- `minor` = smaller news (zone, note, a new character): no sound.
-local function Notify(text, status, minor)
+-- `minor` = smaller news (zone, note, a new character): no sound. `chatText`: the chat line, when it carries links
+-- that would only look clickable on a pop-up.
+local function Notify(text, status, minor, chatText)
     local db = ns.db
     ns.lastNotice = text -- read by the tests
     if db.chatNotes then
-        ns.Print(text)
+        ns.Print(chatText or text)
     end
     if db.toasts then
         ShowToast(text, status)
