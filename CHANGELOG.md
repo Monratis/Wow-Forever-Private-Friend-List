@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1.20
+
+- Monra - Libraries is now a required dependency (install it from CurseForge); the Esc > Options entry is the shared "Monra Addons" hub.
+
 ## 1.3.1.19
 
 - Chat notices are clickable: quests ("is also on", "Helping ... with") are quest links with their level in the
