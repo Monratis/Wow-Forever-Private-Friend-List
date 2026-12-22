@@ -640,6 +640,7 @@ end
 -- The corner grip: drag to change the width (the height follows the list by itself).
 local function BuildGrip()
     local grip = CreateFrame("Button", nil, win)
+    grip.padSkip = true -- resizing is a mouse drag
     grip:SetSize(16, 16)
     grip:SetPoint("BOTTOMRIGHT", -2, 2)
     grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
@@ -725,12 +726,18 @@ local function CreateWindow()
     SelectTab("list")
     if type(_G.MonraGamepad) == "table" and type(_G.MonraGamepad.AttachNav) == "function" then
         local padBar = _G.MonraGamepad.CreatePromptBar and _G.MonraGamepad.CreatePromptBar(win, {
+            { key = "A", label = "Select" },
+            { key = "X", label = "Menu" },
             { key = "LB/RB", label = "Tab" },
             { key = "LT/RT", label = "Scroll" },
-            { key = "B", label = "Close" },
+            { key = "B", label = "Back" },
         }, { height = 24, below = true })
         win.gamepadNav = _G.MonraGamepad.AttachNav(win, {
             promptBar = padBar,
+            auto = true, -- rows, buttons and settings: D-pad, A, and X for a person's menu
+            -- docked beside the game's friends window the pad is that window's until the player hands it over
+            beside = function() return win.docked == true end,
+            getRoot = function() return menu and menu:IsShown() and menu or win end,
             onTab = function()
                 SelectTab(win.tab == "list" and "settings" or "list")
             end,
@@ -741,7 +748,9 @@ local function CreateWindow()
                     UpdateUI()
                 end
             end,
-            onCancel = function() win:Hide() end,
+            onCancel = function()
+                if menu and menu:IsShown() then menu:Hide() else win:Hide() end
+            end,
         })
     end
     win:Hide()

@@ -295,6 +295,7 @@ function World:login(accountName, charName, opts)
     env.ERR_CHAT_PLAYER_NOT_FOUND_S = OFFLINE_FMT
     env.Enum = { SendAddonMessageResult = RESULT }
     env.SlashCmdList = {}
+    for k, v in pairs(world.globals or {}) do env[k] = v end -- a scenario's stand-ins for other addons
     env.ChatFrame_SendTell = function(name) client.tellTarget = name end
     -- the chat box hook for addons (fired right before a typed message is sent) and the reply-target list
     client.callbacks = {}

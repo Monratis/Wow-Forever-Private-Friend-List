@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.1.22
+
+- Controller: the friend list, a person's menu and the settings can be used with the D-pad, A and X, not just
+  switched, scrolled and closed (needs Monra - Libraries 1.3.0).
+- Controller: the on-screen messages, and the window docked beside the friends list, take the pad after `/mlib pad`
+  or the "use Monra panels and pop-ups" key binding.
+
 ## 1.3.1.21
 
 - Controller support (new): switch tabs, scroll and close the window with a gamepad.

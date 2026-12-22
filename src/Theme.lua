@@ -204,6 +204,7 @@ local function CloseButton(parent)
         x:SetTextColor(0.8, 0.8, 0.8)
     end
     b:SetSize(20, 20)
+    b.padSkip = true -- with a controller B closes; the D-pad does not stop on the X
     local kind = Kind()
     if kind == "eui" and type(euiSkin.CloseButton) == "function" then
         pcall(euiSkin.CloseButton, b)

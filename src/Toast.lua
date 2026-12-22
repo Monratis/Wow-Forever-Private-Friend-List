@@ -76,6 +76,12 @@ local function EnsureHolder()
         end
     end)
     PlaceHolder()
+    -- with a controller the messages are reached when the player hands the pad over (Monra - Libraries' key
+    -- binding, or /mlib pad): A opens what a message is about, B hands the pad back
+    local pad = _G.MonraGamepad
+    if pad and pad.AttachNav then
+        holder.gamepadNav = pad.AttachNav(holder, { auto = true, beside = true, hint = false })
+    end
     return holder
 end
 
