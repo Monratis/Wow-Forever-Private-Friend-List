@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1.21
+
+- Controller support (new): switch tabs, scroll and close the window with a gamepad.
+
 ## 1.3.1.20
 
 - Monra - Libraries is now a required dependency (install it from CurseForge); the Esc > Options entry is the shared "Monra Addons" hub.

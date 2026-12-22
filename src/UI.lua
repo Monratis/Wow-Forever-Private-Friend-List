@@ -723,6 +723,27 @@ local function CreateWindow()
         end
     end)
     SelectTab("list")
+    if type(_G.MonraGamepad) == "table" and type(_G.MonraGamepad.AttachNav) == "function" then
+        local padBar = _G.MonraGamepad.CreatePromptBar and _G.MonraGamepad.CreatePromptBar(win, {
+            { key = "LB/RB", label = "Tab" },
+            { key = "LT/RT", label = "Scroll" },
+            { key = "B", label = "Close" },
+        }, { height = 24, below = true })
+        win.gamepadNav = _G.MonraGamepad.AttachNav(win, {
+            promptBar = padBar,
+            onTab = function()
+                SelectTab(win.tab == "list" and "settings" or "list")
+            end,
+            onPage = function(delta)
+                if win.tab == "list" then
+                    if menu then menu:Hide() end
+                    offset = offset + delta * 3
+                    UpdateUI()
+                end
+            end,
+            onCancel = function() win:Hide() end,
+        })
+    end
     win:Hide()
 end
 
