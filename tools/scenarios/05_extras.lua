@@ -153,6 +153,25 @@ return {
         t.eq(box:GetChecked(), false, "shows the saved value")
     end },
 
+    { "EllesmereUI's skin gets a frame of its own, so it cannot fade the window's textures", function(w, t)
+        local skinned = {}
+        local me = w:login("me", "Monra", { setup = function(env)
+            env.EllesmereUI = { RegisterSkin = function(_, fn)
+                fn({ Panel = function(f) skinned[#skinned + 1] = f end })
+            end }
+        end })
+        me.ns.ShowWindow()
+        t.ok(#skinned > 0, "the skin is asked for the look")
+        local own = true
+        for _, f in ipairs(skinned) do
+            for _, window in ipairs(me.frames) do
+                if window.skinBack == f then f = nil break end
+            end
+            if f then own = false end
+        end
+        t.ok(own, "every panel it got is a backdrop child")
+    end },
+
     { "EllesmereUI accent change repaints without /reload", function(w, t)
         local accent, looksChanged = { 0.2, 0.6, 1 }, nil
         local me = w:login("me", "Monra", { setup = function(env)

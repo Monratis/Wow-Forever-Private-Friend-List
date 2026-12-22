@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1.23
+
+- Fixed: with EllesmereUI's skin some window textures could disappear.
+
 ## 1.3.1.22
 
 - Controller: the friend list, a person's menu and the settings can be used with the D-pad, A and X, not just
