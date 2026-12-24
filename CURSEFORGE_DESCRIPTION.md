@@ -34,7 +34,7 @@ Your status goes only to people on your list; strangers get no answer at all. Zo
 
 ## Looks and moving
 
-It takes the look of EllesmereUI, ElvUI, TukUI or the Blizzard UI. Drag it anywhere, drag the corner for width, Ctrl + mouse wheel for size; it also works with Edit Mode and the EllesmereUI, ElvUI, TukUI and SpartanUI movers.
+It takes the look of EllesmereUI, ElvUI, TukUI or the Blizzard UI. Drag it anywhere, drag the corner for width, size in the settings; it also works with Edit Mode and the EllesmereUI, ElvUI, TukUI and SpartanUI movers.
 
 ## Also
 

@@ -44,23 +44,28 @@ local function FillHub(api)
     local function Header(key)
         layout:AddInitializer(api.CreateSettingsListSectionHeaderInitializer(L(key)))
     end
-    local function Proxy(kind, label, get, set)
-        return S.RegisterProxySetting(page, "PFL_" .. label, kind, L(label), nil, get, set)
+    local function Proxy(kind, label, get, set, default)
+        return S.RegisterProxySetting(page, "PFL_" .. label, kind, L(label), default, get, set)
     end
     local function Check(key, label, tip, after)
-        S.CreateCheckbox(page, Proxy(S.VarType.Boolean, label, function() return ns.db[key] and true or false end,
+        return S.CreateCheckbox(page, Proxy(S.VarType.Boolean, label, function() return ns.db[key] and true or false end,
             function(v)
                 ns.db[key] = v
                 if after then after(v) end
-            end), tip and L(tip))
+            end, ns.DEFAULTS[key]), tip and L(tip))
     end
-    local function Slider(label, min, max, step, get, set, format, tip)
+    local function Slider(label, min, max, step, get, set, format, tip, default)
         local options = S.CreateSliderOptions(min, max, step)
         options:SetLabelFormatter(nil, format)
-        S.CreateSlider(page, Proxy(S.VarType.Number, label, get, set), options, tip and L(tip))
+        return S.CreateSlider(page, Proxy(S.VarType.Number, label, get, set, default), options, tip and L(tip))
     end
-    local function Button(label, onClick, tip)
-        layout:AddInitializer(api.CreateSettingsButtonInitializer(L(label), L(label), onClick, tip and L(tip)))
+    local function Button(label, onClick, tip, text)
+        layout:AddInitializer(api.CreateSettingsButtonInitializer(L(label), text or L(label), onClick, tip and L(tip)))
+    end
+    local function Under(init, parent, key)
+        if init and parent then
+            init:SetParentInitializer(parent, function() return ns.db[key] and true or false end)
+        end
     end
     local function Shared()
         ns.BroadcastSoon()
@@ -70,46 +75,55 @@ local function FillHub(api)
 
     Page(L("set_notify"))
     Header("set_notify")
-    Check("toasts", "opt_toasts", "opt_toasts_tip")
-    Check("sound", "opt_sound")
+    local toasts = Check("toasts", "opt_toasts", "opt_toasts_tip")
+    Under(Slider("opt_time", 3, 20, 1, function() return ns.db.toastTime end, function(v) ns.db.toastTime = v end,
+        function(v) return L("seconds", v) end, "opt_time_tip", ns.DEFAULTS.toastTime), toasts, "toasts")
+    Check("sound", "opt_sound", "opt_sound_tip")
     Check("chatNotes", "opt_chat", "opt_chat_tip")
-    Slider("opt_time", 3, 20, 1, function() return ns.db.toastTime end, function(v) ns.db.toastTime = v end,
-        function(v) return L("seconds", v) end)
-    Button("btn_test", function() ns.TestToast() end)
+    Button("btn_test", function() ns.TestToast() end, "btn_test_tip", "Show")
+    local hooked
     Button("btn_move", function()
+        -- closing the hub locks the box again, as the addon's own window does
+        if not hooked and MonraHub.frame then
+            hooked = true
+            MonraHub.frame:HookScript("OnHide", function()
+                if ns.ToastsUnlocked() then ns.SetToastsUnlocked(false) end
+            end)
+        end
         local on = not ns.ToastsUnlocked()
         ns.SetToastsUnlocked(on)
         if on then ns.TestToast() end
-    end, "btn_move_tip")
+    end, "btn_move_tip", "Unlock / lock")
     Header("set_when")
-    Check("loginNotes", "opt_login")
-    Check("afkNotes", "opt_afk")
-    Check("switchNotes", "opt_switch")
-    Check("levelNotes", "opt_level")
+    Check("loginNotes", "opt_login", "opt_login_tip")
+    Check("afkNotes", "opt_afk", "opt_afk_tip")
+    Check("switchNotes", "opt_switch", "opt_switch_tip")
+    Check("levelNotes", "opt_level", "opt_level_tip")
     Check("zoneNotes", "opt_zone", "opt_zone_tip")
-    Check("noteNotes", "opt_note")
-    Check("questNotes", "opt_quest")
+    Check("noteNotes", "opt_note", "opt_note_tip")
+    Check("questNotes", "opt_quest", "opt_quest_tip")
 
     Page(L("set_window"))
-    Check("showOffline", "opt_offline", nil, function() ns.UpdateUI() end)
-    Check("showDetails", "opt_details", nil, function() ns.UpdateUI() end)
+    Check("showOffline", "opt_offline", "opt_offline_tip", function() ns.UpdateUI() end)
+    Check("showDetails", "opt_details", "opt_details_tip", function() ns.UpdateUI() end)
     Check("lockWindow", "opt_lock", "opt_lock_tip")
-    Check("withFriends", "opt_withfriends", "opt_withfriends_tip")
-    Check("dockFriends", "opt_dock", "opt_dock_tip")
-    S.CreateCheckbox(page, Proxy(S.VarType.Boolean, "opt_minimap", function() return not ns.db.minimap.hide end,
-        function(v) ns.ToggleMinimapButton(v) end))
+    local with = Check("withFriends", "opt_withfriends", "opt_withfriends_tip")
+    Under(Check("dockFriends", "opt_dock", "opt_dock_tip"), with, "withFriends")
     Slider("opt_scale", 70, 150, 5, function() return math.floor((ns.db.scale or 1) * 100 + 0.5) end,
-        function(v) ns.SetWindowScale(v / 100) end, function(v) return v .. "%" end, "opt_scale_tip")
-    S.CreateDropdown(page, Proxy(S.VarType.String, "opt_lang", function() return ns.db.lang end, function(v)
+        function(v) ns.SetWindowScale(v / 100) end, function(v) return v .. "%" end, "opt_scale_tip", 100)
+    S.CreateCheckbox(page, Proxy(S.VarType.Boolean, "opt_minimap", function() return not ns.db.minimap.hide end,
+        function(v) ns.ToggleMinimapButton(v) end, true), L("opt_minimap_tip"))
+    local language = S.CreateDropdown(page, Proxy(S.VarType.String, "opt_lang", function() return ns.db.lang end, function(v)
         ns.db.lang = v
         ns.db.langPicked = true -- a real choice: never replaced by a new default
         ns.Print(L("lang_reload"))
-    end), function()
+    end, ns.DEFAULTS.lang), function()
         local choices = S.CreateControlTextContainer()
         choices:Add("auto", L("lang_auto"))
         for _, l in ipairs(ns.LANGUAGES) do choices:Add(l[1], l[2]) end
         return choices:GetData()
-    end)
+    end, L("opt_lang_tip"))
+    language.reload = true
 
     Page(L("set_share"))
     Check("shareZone", "opt_share_zone", "opt_share_tip", Shared)

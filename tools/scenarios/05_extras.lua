@@ -1,4 +1,4 @@
--- What Who Won That also has: version check, welcome, Ctrl + wheel size, width grip, demo, test, languages, the
+-- What Who Won That also has: version check, welcome, width grip, demo, test, languages, the
 -- options page and live accent changes.
 
 local function friends(w, lukOpts)
@@ -57,18 +57,14 @@ return {
         t.lacks(me:chatText(), "Dzięki za instalację")
     end },
 
-    { "Ctrl + mouse wheel changes the size, the plain wheel does not", function(w, t)
+    { "the mouse wheel never changes the window's size, with Ctrl or without", function(w, t)
         local me = w:login("me", "Monra")
         me.ns.ShowWindow()
         local win = me.env.PrivateFriendsListFrame
         win:GetScript("OnMouseWheel")(win, 1)
-        t.eq(db(me).scale, 1, "no Ctrl: no change")
         me.ctrl = true
         win:GetScript("OnMouseWheel")(win, 1)
-        win:GetScript("OnMouseWheel")(win, 1)
-        t.eq(db(me).scale, 1.1)
-        for _ = 1, 20 do win:GetScript("OnMouseWheel")(win, -1) end
-        t.eq(db(me).scale, 0.7, "stops at 70%")
+        t.eq(db(me).scale, 1)
     end },
 
     { "the corner grip stores the width within limits", function(w, t)

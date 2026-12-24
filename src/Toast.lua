@@ -42,11 +42,14 @@ local pool = {}
 local function PlaceHolder()
     if holder.moverOwned then return end -- ElvUI / TukUI keep the position in their own profile
     local p = type(ns.db.toastPos) == "table" and ns.db.toastPos or DEFAULT_POS
+    local x, y = p.x, p.y
+    if MonraScale then x, y = MonraScale.FromSaved(holder, x, y) end
     holder:ClearAllPoints()
-    holder:SetPoint(p.point, UIParent, p.relPoint, p.x, p.y)
+    holder:SetPoint(p.point, UIParent, p.relPoint, x, y)
 end
 
 local function StorePos(point, relPoint, x, y)
+    if MonraScale and holder then x, y = MonraScale.ToSaved(holder, x, y) end
     ns.db.toastPos = { point = point, relPoint = relPoint, x = x, y = y }
 end
 
@@ -76,6 +79,7 @@ local function EnsureHolder()
         end
     end)
     PlaceHolder()
+    if MonraScale then MonraScale.Register(holder, { place = PlaceHolder }) end -- the pop-ups are its children
     -- with a controller the messages are reached when the player hands the pad over (Monra - Libraries' key
     -- binding, or /mlib pad): A opens what a message is about, B hands the pad back
     local pad = _G.MonraGamepad

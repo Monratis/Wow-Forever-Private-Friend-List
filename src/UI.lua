@@ -505,11 +505,15 @@ end
 local function PlaceWindow()
     if not win or win.moverOwned or win.docked then return end
     local p = type(ns.db.window) == "table" and ns.db.window.point and ns.db.window or DEFAULT_POS
+    local x, y = p.x, p.y
+    if MonraScale then x, y = MonraScale.FromSaved(win, x, y) end
     win:ClearAllPoints()
-    win:SetPoint(p.point, UIParent, p.relPoint, p.x, p.y)
+    win:SetPoint(p.point, UIParent, p.relPoint, x, y)
 end
 
+-- (saved offsets are in the units of the window's own size, without the shared Monra one)
 local function StoreWindowPos(point, relPoint, x, y)
+    if MonraScale and win then x, y = MonraScale.ToSaved(win, x, y) end
     ns.db.window = { point = point, relPoint = relPoint, x = x, y = y }
 end
 
@@ -618,7 +622,7 @@ local function SetWindowScale(scale)
     scale = math.max(MIN_SCALE, math.min(MAX_SCALE, math.floor(scale * 20 + 0.5) / 20))
     ns.db.scale = scale
     if win then
-        win:SetScale(scale)
+        if MonraScale then MonraScale.Update(win) else win:SetScale(scale) end
         if win.docked and ns.RedockWindow then
             ns.RedockWindow()
             UpdateUI()
@@ -626,11 +630,9 @@ local function SetWindowScale(scale)
     end
 end
 
--- Mouse wheel over the window: Ctrl = window size (like the roll window in Who Won That), otherwise scroll the list.
+-- Mouse wheel over the window scrolls the list.
 local function WindowWheel(delta)
-    if IsControlKeyDown and IsControlKeyDown() then
-        SetWindowScale((ns.db.scale or 1) + (delta > 0 and 0.05 or -0.05))
-    elseif win.tab == "list" then
+    if win.tab == "list" then
         if menu then menu:Hide() end
         offset = offset - delta
         UpdateUI()
@@ -646,9 +648,13 @@ local function BuildGrip()
     grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
     grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
     grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-    grip:SetScript("OnMouseDown", function() win:StartSizing("RIGHT") end)
+    grip:SetScript("OnMouseDown", function()
+        win._resizing = true
+        win:StartSizing("RIGHT")
+    end)
     grip:SetScript("OnMouseUp", function()
         win:StopMovingOrSizing()
+        win._resizing = nil
         ns.db.width = math.floor(math.max(MIN_W, math.min(MAX_W, win:GetWidth())) + 0.5)
         win:SetWidth(ns.db.width)
         if win.docked and ns.RedockWindow then ns.RedockWindow() end
@@ -754,6 +760,19 @@ local function CreateWindow()
         })
     end
     win:Hide()
+    if MonraScale then
+        MonraScale.Register(win, {
+            own = function() return ns.db.scale or 1 end,
+            fit = true,
+            place = function()
+                if win.docked then
+                    if ns.RedockWindow then ns.RedockWindow() end
+                else
+                    PlaceWindow()
+                end
+            end,
+        })
+    end
 end
 
 local function EnsureWindow()

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.1.25
+
+- In Monra Addons: "Reset this page" works, every setting has a description, the pop-up box locks again when the window closes.
+
+## 1.3.1.24
+
+- Ctrl + mouse wheel no longer resizes the window: the size is set in the settings.
+- The window and pop-ups follow the shared Monra window size (Monra - Libraries 1.4.1.3); the window never grows past the screen.
+
 ## 1.3.1.23
 
 - Fixed: with EllesmereUI's skin some window textures could disappear.
