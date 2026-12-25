@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.1.27
+
+- With Monra UI's new look for the social windows the list takes the same colours, sits against the friends window and is as tall as it. A theme picked for this addon still wins.
+
+## 1.3.1.26
+
+- With Monra - Libraries 1.4.1.11, the window and the notifications are moved in the Monra edit mode (also while the game's Edit Mode is open).
+- New "Window theme" option: the windows can wear one of the Monra themes (Monra - Libraries 1.4.1.10). Off by default.
+
 ## 1.3.1.25
 
 - In Monra Addons: "Reset this page" works, every setting has a description, the pop-up box locks again when the window closes.

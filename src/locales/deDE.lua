@@ -185,4 +185,8 @@ ns.locales.deDE = {
     opt_sound_tip = "Spielt bei jedem Pop-up einen Ton.",
     opt_switch_tip = "Ein Freund wechselt den Charakter.",
     opt_time_tip = "Wie lange ein Pop-up auf dem Bildschirm bleibt.",
+    win_theme = "Fensterdesign",
+    win_theme_tip = "Farben der Addon-Fenster aus den gemeinsamen Designs der Monra-Addons. Eigenes Aussehen: wie bisher. Erfordert Neuladen.",
+    win_theme_own = "Eigenes Aussehen",
+    win_theme_follow = "Wie Monra Addons",
 }

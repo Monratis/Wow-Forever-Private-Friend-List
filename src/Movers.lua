@@ -16,7 +16,7 @@ local windowPreviewed = false
 -- What every editor needs to know about one movable frame.
 local MOVABLES = {
     {
-        key = "PFL_Window", owner = "PrivateFriendsListWindow", moverName = "PrivateFriendsListWindow",
+        key = "PFL_Window", raw = "window", owner = "PrivateFriendsListWindow", moverName = "PrivateFriendsListWindow",
         label = "Private Friends List", order = 950,
         ensure = function() return ns.EnsureWindow() end,
         preview = function()
@@ -43,7 +43,7 @@ local MOVABLES = {
         default = ns.WINDOW_DEFAULT_POS,
     },
     {
-        key = "PFL_Toasts", owner = "PrivateFriendsListToasts", moverName = "PrivateFriendsListToasts",
+        key = "PFL_Toasts", raw = "toastPos", owner = "PrivateFriendsListToasts", moverName = "PrivateFriendsListToasts",
         label = "Private Friends List - notifications", order = 951,
         ensure = function() return ns.EnsureToastHolder() end,
         preview = function() ns.TestToast() end,
@@ -69,6 +69,41 @@ local function RegisterEditMode(m)
         lib:RegisterCallback("enter", m.preview)
         lib:RegisterCallback("exit", m.unpreview)
     end
+end
+
+-- The Monra edit mode (MonraLibraries 1.4.1.11): it also shows the frame while the game's Edit Mode is open, so
+-- LibEditMode is left out then.
+local function RegisterMonra(m)
+    local M = _G.MonraEditMode
+    local f = M and M.RegisterPoint and m.ensure()
+    if not f then return false end
+    local previewed
+    M.RegisterPoint({
+        key = "PrivateFriendsList:" .. m.key, group = "Private Friends List", label = m.label, frame = f,
+        anchor = m.default.point,
+        get = function() return m.saved() end,
+        put = function(saved) ns.db[m.raw] = saved end, -- as it was, nothing else touched
+        set = function(point, x, y)
+            f:ClearAllPoints() -- (a store may read where the frame stands, as after a drag)
+            f:SetPoint(point, UIParent, point, x, y)
+            m.store(point, point, x, y)
+        end,
+        place = m.apply,
+        preview = function(on)
+            -- what is on screen for real is left alone: the preview would take it away
+            if on and not f:IsShown() then
+                previewed = true
+                m.preview()
+            elseif not on and previewed then
+                previewed = false
+                m.unpreview()
+            end
+        end,
+        noAttach = true, -- (the place is shared by the account, attachments are per character)
+        placed = function() return not f.docked end,
+        shown = function() return not f.docked end,
+    })
+    return true
 end
 
 -- EllesmereUI passes and expects offsets in UIParent units; our stores take the frame's own.
@@ -165,11 +200,11 @@ end
 local function RegisterMovers()
     for _, m in ipairs(MOVABLES) do
         local ok = pcall(function()
-            if not (RegisterElvUI(m) or RegisterTukUI(m)) then
-                RegisterSpartanUI(m)
-            end
+            local owned = RegisterElvUI(m) or RegisterTukUI(m) or RegisterSpartanUI(m)
             RegisterEllesmereUI(m)
-            RegisterEditMode(m)
+            if owned or not RegisterMonra(m) then
+                RegisterEditMode(m)
+            end
         end)
         if not ok then m.apply() end
     end

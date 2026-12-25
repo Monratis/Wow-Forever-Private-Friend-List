@@ -93,6 +93,12 @@ local STATUS_COLOR = {
     online = "ff4dff4d", silent = "ff8cbf8c", afk = "ffff9933", dnd = "ffff5555", offline = "ff8c8c8c",
     unknown = "ff8c8c8c",
 }
+-- the game's "disabled" grey is hard to read on a tinted theme: its own dim colour, which keeps its contrast
+local function Readable(fs)
+    local look = ns.Theme.Palette()
+    if look then fs:SetTextColor(look.dim[1], look.dim[2], look.dim[3]) end
+end
+
 local C_GOLD, C_XP, C_GUILD, C_ILVL, C_ATTUNE = "ffffd100", "ffb48cff", "ff40ff40", "ff66ccff", "ffcc8cff"
 local C_PROFS, C_VERSION, C_ZONE, C_GROUP, C_HINT = "ffe0c080", "ff9d9d9d", "ffffe680", "ff88bbff", "ff80ccff"
 
@@ -357,6 +363,7 @@ local function MakeRow(i)
     row.char:SetJustifyH("LEFT")
     row.char:SetWordWrap(false)
     row.detail = W.Text(row, 11, "GameFontDisableSmall")
+    Readable(row.detail)
     row.detail:SetPoint("TOPLEFT", row, "TOPLEFT", 68, -24)
     row.detail:SetPoint("TOPRIGHT", row, "TOPRIGHT", -8 - INVITE_W, -24)
     row.detail:SetJustifyH("LEFT")
@@ -499,6 +506,10 @@ local function UpdateUI()
         local listH = UpdateList()
         win:SetHeight(listH + 122)
     end
+    -- one piece with the game window in Monra UI's look: the same height
+    if win.docked and win.dockHeight and ns.Theme.InMonraUI() and win:GetHeight() < win.dockHeight then
+        win:SetHeight(win.dockHeight)
+    end
 end
 
 -- ----- window -----
@@ -549,6 +560,7 @@ local function CreateListPage()
     win.list:EnableMouseWheel(true)
     win.list:SetScript("OnMouseWheel", function(_, delta) ns.WindowWheel(delta) end)
     win.empty = W.Text(win.list, 12, "GameFontDisable")
+    Readable(win.empty)
     win.empty:SetPoint("TOPLEFT", 8, -8)
     win.empty:SetPoint("TOPRIGHT", -8, -8)
     win.empty:SetJustifyH("LEFT")
@@ -566,6 +578,7 @@ local function CreateListPage()
     win.addBox:SetPoint("RIGHT", add, "LEFT", -8, 0)
     win.addBox:SetScript("OnEnterPressed", AddFromBox)
     win.addHint = W.Text(win.addBox, 11, "GameFontDisableSmall")
+    Readable(win.addHint)
     win.addHint:SetPoint("LEFT", 6, 0)
     win.addHint:SetText(L("add_hint"))
     win.addBox:SetScript("OnTextChanged", function(self) win.addHint:SetShown(self:GetText() == "") end)
@@ -687,6 +700,20 @@ local function CreateWindow()
         if point then StoreWindowPos(point, relPoint, x, y) end
     end)
     Theme.Panel(win)
+    if ns.Theme.InMonraUI() then
+        -- the title strip of Monra UI's windows
+        local look = MonraUI.UI.STYLE
+        local bar = win:CreateTexture(nil, "BACKGROUND", nil, -7)
+        bar:SetPoint("TOPLEFT", 1, -1)
+        bar:SetPoint("TOPRIGHT", -1, -1)
+        bar:SetHeight(35)
+        bar:SetColorTexture(look.bar[1], look.bar[2], look.bar[3], 1)
+        local line = win:CreateTexture(nil, "BACKGROUND", nil, -6)
+        line:SetPoint("TOPLEFT", bar, "BOTTOMLEFT")
+        line:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT")
+        line:SetHeight(1)
+        line:SetColorTexture(look.trim[1], look.trim[2], look.trim[3], 0.8)
+    end
     win:SetScale(ns.db.scale or 1)
     PlaceWindow()
     ns.CloseOnEscape(win)

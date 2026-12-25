@@ -4,13 +4,13 @@
 ## Notes: A private friend list that works without the Blizzard friend list: who is online, on which character (class, level, race), where, AFK / DND, with a minimap button. Everyone on the list needs the addon. /pfl
 ## Notes-plPL: Prywatna lista znajomych niezależna od listy Blizzarda: kto jest online, na jakiej postaci, gdzie, AFK / DND, z ikonką przy minimapie. Każdy z listy potrzebuje addonu. /pfl
 ## Dependencies: MonraLibraries
-## OptionalDeps: EllesmereUI, ElvUI, Tukui, SpartanUI
+## OptionalDeps: MonraUI, EllesmereUI, ElvUI, Tukui, SpartanUI
 ## X-License: MIT
 ## IconTexture: Interface/AddOns/PrivateFriendsList/icon.tga
 ## Author: Monratis
 ## X-Curse-Project-ID: 1834855
 ## X-Website: https://github.com/Monratis/Wow-Forever-Private-Friend-List
-## Version: 1.3.1.25
+## Version: 1.3.1.27
 ## SavedVariables: PrivateFriendsListDB
 src/libs/LibStub/LibStub.lua
 src/libs/CallbackHandler-1.0/CallbackHandler-1.0.lua

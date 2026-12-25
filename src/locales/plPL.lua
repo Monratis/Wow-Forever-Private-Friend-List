@@ -185,4 +185,8 @@ ns.locales.plPL = {
     opt_sound_tip = "Odtwarza dźwięk przy każdym powiadomieniu.",
     opt_switch_tip = "Znajomy zmienia postać.",
     opt_time_tip = "Jak długo powiadomienie zostaje na ekranie.",
+    win_theme = "Motyw okien",
+    win_theme_tip = "Kolory okien addonu, z motywów wspólnych dla addonów Monra. Własny wygląd: jak dotąd. Wymaga przeładowania.",
+    win_theme_own = "Własny wygląd",
+    win_theme_follow = "Jak Monra Addons",
 }

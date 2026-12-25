@@ -67,8 +67,43 @@ local function TukEngine()
     return T, type(registry[2]) == "table" and registry[2] or nil
 end
 
--- "eui", "elvui", "tukui" or "blizzard"
+-- The player's theme for this addon: nil is its own look, "monra" the one Monra Addons has, else one of the shared
+-- themes (MonraLibraries). Returns its colours.
+-- Monra UI draws the game's friends window in its own look: ours beside it takes the same colours, unless the
+-- player picked a theme for this addon.
+local function InMonraUI()
+    local ui = MonraUI and MonraUI.UI
+    if not ui or (ns.db and ns.db.theme) then return false end
+    local ok, on = pcall(function() return ui.DB().skinsocial and ui.ModuleOn("skinsocial") end)
+    return ok and on and true or false
+end
+
+local function Palette()
+    if InMonraUI() then return MonraUI.UI.STYLE end
+    local choice = ns.db and ns.db.theme
+    if not (MonraTheme and choice and (choice == "monra_follow" or MonraTheme.THEMES[choice])) then return nil end
+    return MonraTheme.Colors(choice ~= "monra_follow" and choice or nil)
+end
+
+-- our flat panels, painted again when the theme changes
+local panels = setmetatable({}, { __mode = "k" })
+local function Colour(frame)
+    local look, parts = Palette(), panels[frame]
+    local bg = look and look.bg or FLAT_BG
+    local edge = look and look.border or FLAT_EDGE
+    parts[1]:SetColorTexture(bg[1], bg[2], bg[3], FLAT_BG[4])
+    for _, t in ipairs(parts[2]) do t:SetColorTexture(edge[1], edge[2], edge[3], 1) end
+end
+if MonraTheme then
+    MonraTheme.OnChanged(function()
+        for frame in pairs(panels) do Colour(frame) end
+        RunRestyleHooks()
+    end)
+end
+
+-- "monra" (a shared theme), "eui", "elvui", "tukui" or "blizzard"
 local function Kind()
+    if Palette() then return "monra" end
     if euiSkin and (type(euiSkin.IsEnabled) ~= "function" or euiSkin.IsEnabled()) then
         return "eui"
     end
@@ -96,6 +131,10 @@ end
 -- The UI's highlight color: EllesmereUI's accent, ElvUI's value color, else the addon's gold.
 local function Accent()
     local kind = Kind()
+    if kind == "monra" then
+        local c = Palette().accent
+        return c[1], c[2], c[3]
+    end
     if kind == "eui" and type(euiSkin.GetAccentColor) == "function" then
         local ok, r, g, b = pcall(euiSkin.GetAccentColor)
         if ok and type(r) == "number" and type(g) == "number" and type(b) == "number" then
@@ -153,8 +192,8 @@ end
 local function FlatPanel(frame)
     local bg = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
     bg:SetAllPoints()
-    bg:SetColorTexture(FLAT_BG[1], FLAT_BG[2], FLAT_BG[3], FLAT_BG[4])
-    AddEdges(frame, "BORDER", FLAT_EDGE[1], FLAT_EDGE[2], FLAT_EDGE[3], FLAT_EDGE[4])
+    panels[frame] = { bg, AddEdges(frame, "BORDER", FLAT_EDGE[1], FLAT_EDGE[2], FLAT_EDGE[3], FLAT_EDGE[4]) }
+    Colour(frame)
 end
 
 -- Blizzard look: the slim tooltip border on a dark background (smaller and calmer than the dialog border).
@@ -198,6 +237,15 @@ local function Panel(frame)
     local kind = Kind()
     if kind == "eui" and type(euiSkin.Panel) == "function" and EuiPanel(frame) then
         return kind
+    elseif kind == "monra" then
+        FlatPanel(frame)
+        if InMonraUI() then
+            -- the same ground and gold line as the game window beside it
+            local look, parts = MonraUI.UI.STYLE, panels[frame]
+            parts[1]:SetColorTexture(look.bg[1], look.bg[2], look.bg[3], 1)
+            for _, t in ipairs(parts[2]) do t:SetColorTexture(look.trim[1], look.trim[2], look.trim[3], 0.8) end
+        end
+        return kind
     elseif kind == "elvui" or kind == "tukui" then
         if frame.SetTemplate and pcall(frame.SetTemplate, frame, "Transparent") then
             return kind
@@ -222,6 +270,22 @@ local function CloseButton(parent)
         x:SetPoint("CENTER")
         x:SetText("x")
         x:SetTextColor(0.8, 0.8, 0.8)
+    end
+    if InMonraUI() then
+        -- the flat X of Monra UI's windows
+        for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture", "GetHighlightTexture" }) do
+            local art = b[get] and b[get](b)
+            if art then art:SetAlpha(0) end
+        end
+        local look = MonraUI.UI.STYLE
+        local bg = b:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints()
+        bg:SetColorTexture(look.panel[1], look.panel[2], look.panel[3], 1)
+        AddEdges(b, "BORDER", look.border[1], look.border[2], look.border[3], 1)
+        local x = b:CreateFontString(nil, "OVERLAY")
+        SetFont(x, 12, true)
+        x:SetPoint("CENTER")
+        x:SetText("X")
     end
     b:SetSize(20, 20)
     b.padSkip = true -- with a controller B closes; the D-pad does not stop on the X
@@ -253,5 +317,5 @@ end
 -- ===== shared with the other files =====
 ns.Theme = {
     Kind = Kind, Accent = Accent, SetFont = SetFont, Panel = Panel, CloseButton = CloseButton,
-    IsFlat = IsFlat, OnRestyle = OnRestyle, AddEdges = AddEdges, ElvEngine = ElvEngine,
+    IsFlat = IsFlat, InMonraUI = InMonraUI, Palette = Palette, OnRestyle = OnRestyle, AddEdges = AddEdges, ElvEngine = ElvEngine,
 }

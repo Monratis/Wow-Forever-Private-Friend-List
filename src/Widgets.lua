@@ -40,10 +40,11 @@ local function SuiteSkin(frame, elvMethod, tukMethod)
     return false
 end
 
--- Own flat controls are used for EllesmereUI (it has no skinning calls for single controls) and when a template is
--- missing.
+-- Own flat controls are used for EllesmereUI (it has no skinning calls for single controls), for the shared themes
+-- (a red Blizzard button does not belong to any of them) and when a template is missing.
 local function UseOwnFlat()
-    return Theme.Kind() == "eui"
+    local kind = Theme.Kind()
+    return kind == "eui" or kind == "monra"
 end
 
 local function Text(parent, size, template, outline)
@@ -54,13 +55,8 @@ local function Text(parent, size, template, outline)
     return fs
 end
 
-local function FlatBox(frame, r, g, b, a)
-    local bg = frame:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture(r or 0.1, g or 0.1, b or 0.12, a or 1)
-    frame.edges = Theme.AddEdges(frame, "BORDER", 0, 0, 0, 1)
-    return bg
-end
+-- our flat controls, in the theme's colours; repainted when the theme changes
+local boxes = setmetatable({}, { __mode = "k" })
 
 local function SetEdgeColor(frame, r, g, b)
     for _, t in ipairs(frame.edges or {}) do
@@ -68,9 +64,42 @@ local function SetEdgeColor(frame, r, g, b)
     end
 end
 
+local function EdgeColor()
+    local look = Theme.Palette()
+    if look then return look.border[1], look.border[2], look.border[3] end
+    return 0, 0, 0
+end
+
+local function PaintBox(frame)
+    local look, box = Theme.Palette(), boxes[frame]
+    if look then
+        local c = look[box.role]
+        box.bg:SetColorTexture(c[1], c[2], c[3], 1)
+    else
+        box.bg:SetColorTexture(box[1], box[2], box[3], box[4])
+    end
+    SetEdgeColor(frame, EdgeColor())
+end
+
+-- role: the theme colour that fills it ("panelHi" for a button, "field" for an input or a track)
+local function FlatBox(frame, r, g, b, a, role)
+    local bg = frame:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    frame.edges = Theme.AddEdges(frame, "BORDER", 0, 0, 0, 1)
+    boxes[frame] = { r or 0.1, g or 0.1, b or 0.12, a or 1, bg = bg, role = role or "field" }
+    PaintBox(frame)
+    return bg
+end
+
+if MonraTheme then
+    MonraTheme.OnChanged(function()
+        for frame in pairs(boxes) do PaintBox(frame) end
+    end)
+end
+
 local function AccentHover(frame)
     frame:HookScript("OnEnter", function(self) SetEdgeColor(self, Theme.Accent()) end)
-    frame:HookScript("OnLeave", function(self) SetEdgeColor(self, 0, 0, 0) end)
+    frame:HookScript("OnLeave", function(self) SetEdgeColor(self, EdgeColor()) end)
 end
 
 local function Tooltip(frame, title, text)
@@ -100,7 +129,7 @@ local function Button(parent, text, width, height)
     end
     b = CreateFrame("Button", nil, parent)
     b:SetSize(width, height)
-    FlatBox(b, 0.12, 0.12, 0.14, 1)
+    FlatBox(b, 0.12, 0.12, 0.14, 1, "panelHi")
     local fs = Text(b, 12)
     fs:SetPoint("CENTER")
     b:SetFontString(fs)

@@ -185,4 +185,8 @@ ns.locales.esES = {
     opt_sound_tip = "Reproduce un sonido con cada aviso.",
     opt_switch_tip = "Un amigo cambia a otro personaje.",
     opt_time_tip = "Cuánto tiempo permanece un aviso en pantalla.",
+    win_theme = "Tema de las ventanas",
+    win_theme_tip = "Colores de las ventanas del addon, de los temas comunes de los addons Monra. Aspecto propio: como hasta ahora. Requiere recargar.",
+    win_theme_own = "Aspecto propio",
+    win_theme_follow = "Como Monra Addons",
 }

@@ -124,6 +124,17 @@ local function FillHub(api)
         return choices:GetData()
     end, L("opt_lang_tip"))
     language.reload = true
+    if MonraTheme then
+        local theme = S.CreateDropdown(page, Proxy(S.VarType.String, "win_theme",
+            function() return ns.db.theme or "own" end, function(v) ns.db.theme = v end, "own"), function()
+            local choices = S.CreateControlTextContainer()
+            choices:Add("own", L("win_theme_own"))
+            choices:Add("monra_follow", L("win_theme_follow"))
+            for _, id in ipairs(MonraTheme.ORDER) do choices:Add(id, MonraTheme.THEMES[id].name) end
+            return choices:GetData()
+        end, L("win_theme_tip"))
+        theme.reload = true
+    end
 
     Page(L("set_share"))
     Check("shareZone", "opt_share_zone", "opt_share_tip", Shared)

@@ -86,11 +86,13 @@ local function Dock(win, anchor)
     local roomRight = not (right and screen) or ((right + overRight) * aScale + (win:GetWidth() + GAP) * wScale
         <= screen * (UIParent:GetEffectiveScale() or 1))
     win:ClearAllPoints()
+    -- in Monra UI's look the two are one piece: the borders on top of each other
+    local gap = ns.Theme.InMonraUI() and -1 or GAP
     if roomRight then
-        win:SetPoint("TOPLEFT", anchor, "TOPRIGHT", (overRight + GAP) * aScale / wScale, 0)
+        win:SetPoint("TOPLEFT", anchor, "TOPRIGHT", (overRight + gap) * aScale / wScale, 0)
         win.dockSide = "right"
     else
-        win:SetPoint("TOPRIGHT", anchor, "TOPLEFT", -(Overhang(anchor, "left") + GAP) * aScale / wScale, 0)
+        win:SetPoint("TOPRIGHT", anchor, "TOPLEFT", -(Overhang(anchor, "left") + gap) * aScale / wScale, 0)
         win.dockSide = "left"
     end
 end
