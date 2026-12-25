@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1.30
+
+- Fixed a Lua error on whispers whose sender the game hides ("attempt to compare a secret string value").
+
 ## 1.3.1.29
 
 - All settings are in Monra Addons (Esc menu) only: the window's Settings tab, /pfl options and a right-click on the minimap button open them there.

@@ -75,7 +75,7 @@ local function Candidates()
         add(f.full, f.bnet and "bnet" or "friend", f.label, f.online, f.class)
     end
     local inGroup = IsInGroup and SafeCall(IsInGroup)
-    if inGroup ~= nil and not ns.IsSecret(inGroup) and inGroup then
+    if not ns.IsSecret(inGroup) and inGroup ~= nil and inGroup then
         local raid = SafeCall(IsInRaid)
         if ns.IsSecret(raid) then raid = false end
         local members = SafeCall(GetNumGroupMembers)
@@ -87,7 +87,7 @@ local function Candidates()
         end
     end
     local inGuild = IsInGuild and SafeCall(IsInGuild)
-    if inGuild ~= nil and not ns.IsSecret(inGuild) and inGuild and GetGuildRosterInfo then
+    if not ns.IsSecret(inGuild) and inGuild ~= nil and inGuild and GetGuildRosterInfo then
         local total = SafeCall(GetNumGuildMembers)
         for i = 1, (type(total) == "number" and not ns.IsSecret(total)) and total or 0 do
             local name, _, _, _, _, _, _, _, online, _, class = SafeCall(GetGuildRosterInfo, i)

@@ -6,7 +6,7 @@ local L = ns.L
 local MAX_QUESTS = 35 -- "W~1~xxxxxxxx~" + 35 ids of up to 5 digits stays far below 255 bytes
 
 local function Plain(v)
-    return v ~= nil and not ns.IsSecret(v)
+    return not ns.IsSecret(v) and v ~= nil
 end
 
 local function QuestDone(id)

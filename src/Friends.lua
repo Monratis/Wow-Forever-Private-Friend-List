@@ -71,7 +71,7 @@ local function CharacterOf(g)
     if not name then return nil end
     if ns.Regional() then return FullName(name) end
     local myRealmID = GetRealmID and GetRealmID()
-    if g.realmID and not ns.IsSecret(g.realmID) and myRealmID and g.realmID == myRealmID then return name end
+    if not ns.IsSecret(g.realmID) and g.realmID and myRealmID and g.realmID == myRealmID then return name end
     local realm = Plain(g.realmDisplayName) or Plain(g.realmName)
     if not realm or realm:find("^CAMWOW") or (GetRealmName and realm == GetRealmName()) then return name end
     return name .. "-" .. realm:gsub("[%s]", "")
@@ -95,8 +95,8 @@ local function BlizzardFriends()
     local function num(v) return (not ns.IsSecret(v) and tonumber(v)) or nil end
     local function status(online, afk, dnd)
         if not online then return "offline" end
-        if dnd and not ns.IsSecret(dnd) then return "dnd" end
-        if afk and not ns.IsSecret(afk) then return "afk" end
+        if not ns.IsSecret(dnd) and dnd then return "dnd" end
+        if not ns.IsSecret(afk) and afk then return "afk" end
         return "online"
     end
     local scan = { total = 0, online = 0, wow = 0, other = 0, added = 0, failed = 0, at = time(), raw = {} }
