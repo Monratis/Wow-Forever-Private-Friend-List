@@ -80,7 +80,7 @@ return {
         t.eq(luk:status("Monra"), "online")
     end },
 
-    { "note and nick edit boxes save on focus lost; pooled toast cancels fade", function(w, t)
+    { "the note box saves on focus lost; pooled toast cancels fade", function(w, t)
         local me = w:login("me", "Monra")
         local removed = {}
         me.env.UIFrameFadeOut = function() end
@@ -91,23 +91,12 @@ return {
         end
         t.ok(next(removed) ~= nil, "UIFrameFadeRemoveFrame called on release")
 
-        me.ns.ShowWindow("list")
+        me.ns.ShowWindow()
         local win = me.env.PrivateFriendsListFrame
         win.noteBox:SetFocus()
         win.noteBox:SetText("szukam grupy")
         win.noteBox:ClearFocus()
         t.eq(me.env.PrivateFriendsListDB.me.note, "szukam grupy")
-
-        me.ns.ShowWindow("settings")
-        local nickBox
-        for _, f in ipairs(me.frames) do
-            if f._kind == "EditBox" and f._parent == win.settings then nickBox = f end
-        end
-        t.ok(nickBox, "settings nick box exists")
-        nickBox:SetFocus()
-        nickBox:SetText("Monratis")
-        nickBox:ClearFocus()
-        t.eq(me.env.PrivateFriendsListDB.me.nick, "Monratis")
     end },
 
     { "secret child frame in Blizzard window does not break overhang detection", function(w, t)

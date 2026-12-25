@@ -67,17 +67,12 @@ end
 local STATES = {
     { "list", function(w, lang)
         local me = withPeople(w, lang)
-        me.ns.ShowWindow("list")
-        return me
-    end },
-    { "settings", function(w, lang)
-        local me = withPeople(w, lang)
-        me.ns.ShowWindow("settings")
+        me.ns.ShowWindow()
         return me
     end },
     { "menu", function(w, lang)
         local me = withPeople(w, lang)
-        me.ns.ShowWindow("list")
+        me.ns.ShowWindow()
         local row = findFrame(me, function(f) return f._kind == "Button" and f.data and f._shown end)
         row:GetScript("OnClick")(row, "RightButton")
         return me
@@ -88,7 +83,7 @@ local STATES = {
         w:login("acc1", "Shadowbart")
         w:login("acc2", "Zielonooka")
         w:login("acc3", "Bardzodlugieimie")
-        me.ns.ShowWindow("list")
+        me.ns.ShowWindow()
         me.ns.TogglePicker(me.env.PrivateFriendsListFrame)
         w:advance(3)
         return me
@@ -98,7 +93,7 @@ local STATES = {
         local me = withPeople(w, lang)
         w:login("acc1", "Shadowbart")
         w:login("acc2", "Zielonooka")
-        me.ns.ShowWindow("list")
+        me.ns.ShowWindow()
         me.env.PrivateFriendsListFrame.addBox:SetFocus()
         return me
     end },

@@ -58,22 +58,48 @@ return {
         t.eq(me:status("Kael z gildii"), "afk")
     end },
 
-    { "the settings tab builds and its switches change the settings", function(w, t)
+    { "the settings are pages of Monra Addons and their switches change the settings", function(w, t)
         local me = w:login("me", "Monra")
-        me.ns.ShowWindow("settings")
-        local screen = me:screen()
-        t.has(screen, "Powiadamiaj, gdy ktoś")
-        t.has(screen, "Co widzą znajomi")
-        -- click the "Show offline people" box
-        for _, f in ipairs(me.frames) do
-            if f._kind == "CheckButton" and f.text and f.text._text == "Pokazuj osoby offline" then
-                f._checked = false
-                f:Click()
-            end
-        end
+        local rows, titles = {}, {}
+        local function row(setting) return { setting = setting, SetParentInitializer = function() end } end
+        me.hubBuild({
+            Settings = {
+                VarType = { Boolean = "boolean", Number = "number", String = "string" },
+                RegisterVerticalLayoutSubcategory = function(_, title)
+                    titles[#titles + 1] = title
+                    return {}, { AddInitializer = function() end }
+                end,
+                RegisterProxySetting = function(_, id, _, name, _, get, set)
+                    return { id = id, name = name, get = get, set = set }
+                end,
+                CreateCheckbox = function(_, setting) rows[setting.id] = setting return row(setting) end,
+                CreateDropdown = function(_, setting) rows[setting.id] = setting return row(setting) end,
+                CreateSlider = function(_, setting) rows[setting.id] = setting return row(setting) end,
+                CreateSliderOptions = function() return { SetLabelFormatter = function() end } end,
+                CreateControlTextContainer = function() return { Add = function() end, GetData = function() return {} end } end,
+            },
+            CreateSettingsListSectionHeaderInitializer = function() return {} end,
+            CreateSettingsButtonInitializer = function() return {} end,
+            CreateEditInitializer = function() return {} end,
+        })
+        t.eq(#titles, 3, "three pages")
+        rows.PFL_opt_offline.set(false)
         t.eq(me.env.PrivateFriendsListDB.showOffline, false)
+    end },
+
+    { "the Settings tab, /pfl options and the minimap open Monra Addons", function(w, t)
+        local me = w:login("me", "Monra")
+        me.ns.ShowWindow()
+        for _, f in ipairs(me.frames) do
+            if f._kind == "Button" and rawget(f, "SetSelected") and f.text:GetText() == "Ustawienia" then f:Click() end
+        end
+        t.eq(me.hubOpened, "PrivateFriendsList")
+        me.hubOpened = nil
         me:slash("/pfl options")
-        t.ok(me.env.PrivateFriendsListFrame:IsShown())
+        t.eq(me.hubOpened, "PrivateFriendsList")
+        me.hubOpened = nil
+        me.ns.OpenOptions()
+        t.eq(me.hubOpened, "PrivateFriendsList")
     end },
 
     { "hide offline people", function(w, t)
@@ -145,7 +171,7 @@ return {
         t.ok(movers.PrivateFriendsListWindowMover, "window mover")
         t.ok(movers.PrivateFriendsListToastsMover, "pop-up mover")
         t.ok(me.env.PrivateFriendsListFrame.moverOwned, "ElvUI owns the window position")
-        me.ns.ShowWindow("settings")
+        me.ns.ShowWindow()
         me.ns.TestToast()
     end },
 
@@ -165,30 +191,24 @@ return {
         t.ok(elements.PFL_Toasts, "pop-ups in unlock mode")
         elements.PFL_Window.savePos(nil, "TOPLEFT", "TOPLEFT", 50, -60)
         t.eq(me.env.PrivateFriendsListDB.window.x, 50)
-        me.ns.ShowWindow("settings")
-        me.ns.ShowWindow("list")
+        me.ns.ShowWindow()
         t.has(me:screen(), "Lista")
     end },
 
-    { "the tabs are buttons: exactly one is selected, hover works", function(w, t)
+    { "the tabs are buttons: the list stays selected, hover works", function(w, t)
         local me = w:login("me", "Monra")
-        me.ns.ShowWindow("settings")
+        me.ns.ShowWindow()
         local tabs = {}
         for _, f in ipairs(me.frames) do
             if rawget(f, "SetSelected") and rawget(f, "bg") and rawget(f, "text") then tabs[#tabs + 1] = f end
         end
         t.eq(#tabs, 2, "two tabs")
-        local function selected()
-            local out = {}
-            for _, f in ipairs(tabs) do if f.selected then out[#out + 1] = f.text:GetText() end end
-            return table.concat(out, ",")
-        end
-        t.eq(selected(), "Ustawienia")
         for _, f in ipairs(tabs) do
             f._scripts.OnEnter(f)
             f._scripts.OnLeave(f)
         end
-        me.ns.ShowWindow("list")
-        t.eq(selected(), "Lista")
+        local selected = {}
+        for _, f in ipairs(tabs) do if f.selected then selected[#selected + 1] = f.text:GetText() end end
+        t.eq(table.concat(selected, ","), "Lista")
     end },
 }

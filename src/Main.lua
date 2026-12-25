@@ -88,7 +88,7 @@ local function Slash(msg)
     elseif cmd == "minimap" then
         ns.ToggleMinimapButton()
     elseif cmd == "options" or cmd == "opcje" or cmd == "config" then
-        ns.ShowWindow("settings")
+        ns.OpenOptions()
     else
         ns.Print(L("help"))
     end
@@ -125,7 +125,6 @@ local function OnEvent(self, event, ...)
             local me = ns.MyFullName()
             if me then ns.db.me.nick = ns.DisplayName(me) end
         end
-        ns.RegisterPanel()
         ns.SetupMinimap()
         ns.RegisterMovers() -- after every addon has loaded, so the UI suites' mover screens exist
         ns.loggedIn = true

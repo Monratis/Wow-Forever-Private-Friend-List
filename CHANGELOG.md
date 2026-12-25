@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.1.29
+
+- All settings are in Monra Addons (Esc menu) only: the window's Settings tab, /pfl options and a right-click on the minimap button open them there.
+- Fixed a Lua error on a right-click on the minimap button.
+- With Monra UI's social windows the private list has its own "Private" tab there.
+
+## 1.3.1.28
+
+- Version bump for a local install, no changes in the addon.
+
 ## 1.3.1.27
 
 - With Monra UI's new look for the social windows the list takes the same colours, sits against the friends window and is as tall as it. A theme picked for this addon still wins.

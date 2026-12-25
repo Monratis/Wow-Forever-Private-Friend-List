@@ -1,4 +1,4 @@
--- Private Friends List: small controls (buttons, check boxes, sliders, text boxes, tabs) in the look of the player's UI.
+-- Private Friends List: small controls (buttons, check boxes, text boxes, tabs) in the look of the player's UI.
 -- Blizzard look = the game's templates; ElvUI / TukUI = the game's templates handed to their skinning; EllesmereUI
 -- and fallbacks = flat dark controls with the UI's accent color.
 local _, ns = ...
@@ -175,61 +175,6 @@ local function Checkbox(parent, label, get, set, tip)
     return cb
 end
 
--- A horizontal slider with its label and value. fmt(value) -> text shown on the right.
-local function Slider(parent, label, minV, maxV, step, get, set, fmt, width)
-    width = width or 180
-    local holder = CreateFrame("Frame", nil, parent)
-    holder:SetSize(width, 34)
-    holder.label = Text(holder, 12)
-    holder.label:SetPoint("TOPLEFT", 0, 0)
-    holder.label:SetText(label)
-    holder.value = Text(holder, 12)
-    holder.value:SetPoint("TOPRIGHT", 0, 0)
-
-    local s = CreateFrame("Slider", nil, holder, "BackdropTemplate")
-    s:SetOrientation("HORIZONTAL")
-    s:SetSize(width, 12)
-    s:SetPoint("BOTTOMLEFT", 0, 2)
-    s:SetMinMaxValues(minV, maxV)
-    s:SetValueStep(step)
-    if s.SetObeyStepOnDrag then s:SetObeyStepOnDrag(true) end
-    local thumb = s:CreateTexture(nil, "OVERLAY")
-    if Theme.IsFlat() then
-        FlatBox(s, 0.1, 0.1, 0.12, 1)
-        thumb:SetSize(8, 12)
-        OnAccent(function(r, g, b) thumb:SetColorTexture(r, g, b) end)
-    else
-        if s.SetBackdrop then
-            pcall(s.SetBackdrop, s, { bgFile = "Interface\\Buttons\\UI-SliderBar-Background",
-                edgeFile = "Interface\\Buttons\\UI-SliderBar-Border", tile = true, tileSize = 8, edgeSize = 8,
-                insets = { left = 3, right = 3, top = 6, bottom = 6 } })
-        end
-        thumb:SetTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
-        thumb:SetSize(32, 32)
-    end
-    s:SetThumbTexture(thumb)
-    local function Show(v) holder.value:SetText(fmt and fmt(v) or tostring(v)) end
-    s:SetScript("OnValueChanged", function(_, v, userInput)
-        v = math.floor(v / step + 0.5) * step
-        Show(v)
-        if userInput then set(v) end
-    end)
-    s:EnableMouseWheel(true)
-    s:SetScript("OnMouseWheel", function(self, delta)
-        local v = math.max(minV, math.min(maxV, self:GetValue() + delta * step))
-        self:SetValue(v)
-        set(v)
-    end)
-    function holder.Refresh()
-        local v = get()
-        s:SetValue(v)
-        Show(v)
-    end
-    holder.slider = s
-    holder.Refresh()
-    return holder
-end
-
 local function EditBox(parent, width, maxLetters)
     local e
     if UseOwnFlat() then
@@ -248,36 +193,6 @@ local function EditBox(parent, width, maxLetters)
     if maxLetters then e:SetMaxLetters(maxLetters) end
     e:SetScript("OnEscapePressed", e.ClearFocus)
     return e
-end
-
--- A button that steps through options: { { value, text }, ... }.
-local function Cycle(parent, label, options, get, set, width)
-    local holder = CreateFrame("Frame", nil, parent)
-    holder:SetSize(width or 180, 22)
-    holder.label = Text(holder, 12)
-    holder.label:SetPoint("LEFT", 0, 0)
-    holder.label:SetText(label)
-    local b = Button(holder, "", 100, 20)
-    b:SetPoint("RIGHT", 0, 0)
-    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    function holder.Refresh()
-        local v = get()
-        for _, o in ipairs(options) do
-            if o[1] == v then b:SetText(o[2]) end
-        end
-    end
-    b:SetScript("OnClick", function(_, mouse)
-        local v, idx = get(), 1
-        for i, o in ipairs(options) do
-            if o[1] == v then idx = i end
-        end
-        idx = mouse == "RightButton" and (idx - 2) % #options + 1 or idx % #options + 1
-        set(options[idx][1])
-        holder.Refresh()
-    end)
-    holder.button = b
-    holder.Refresh()
-    return holder
 end
 
 local function Header(parent, text)
@@ -361,6 +276,6 @@ local function PaintBar(row, class, present)
 end
 
 ns.W = {
-    Text = Text, Button = Button, Checkbox = Checkbox, Slider = Slider, EditBox = EditBox, Cycle = Cycle,
+    Text = Text, Button = Button, Checkbox = Checkbox, EditBox = EditBox,
     Header = Header, Tab = Tab, Tooltip = Tooltip, OnAccent = OnAccent, Bar = Bar, PaintBar = PaintBar,
 }

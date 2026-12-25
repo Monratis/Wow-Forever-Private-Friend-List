@@ -348,14 +348,22 @@ end
 local errorSaid = false
 local function RecordError(where, err)
     local db = ns.db
+    local text = tostring(err)
     if db then
         db.errors = type(db.errors) == "table" and db.errors or {}
-        table.insert(db.errors, 1, string.format("%s %s: %s", date and date("%H:%M:%S") or "", where, tostring(err)))
+        table.insert(db.errors, 1, string.format("%s %s: %s", date and date("%H:%M:%S") or "", where, text))
         while #db.errors > 15 do table.remove(db.errors) end
+    end
+    if MonraErrors and MonraErrors.Report then
+        local nl = text:find("\n", 1, true)
+        local msg = "PrivateFriendsList (" .. tostring(where) .. "): " .. (nl and text:sub(1, nl - 1) or text)
+        local stack = nl and text:sub(nl + 1) or ""
+        MonraErrors.Report(msg, stack, true)
+        return
     end
     if not errorSaid then
         errorSaid = true
-        Print("|cffff5555" .. tostring(where) .. ": " .. tostring(err) .. "|r")
+        Print("|cffff5555" .. tostring(where) .. ": " .. text .. "|r")
     end
 end
 

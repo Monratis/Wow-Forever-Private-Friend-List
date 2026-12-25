@@ -48,7 +48,7 @@ settings are kept (they live in the `WTF` folder, not in the addon folder).
 - Notifications when someone logs in, logs off, goes AFK / DND, comes back, switches characters or levels up
   (on screen, in chat only for you, with a sound; zone changes optional).
 - A minimap button (also in the minimap addon menu): `online/total`, a tooltip with who is where; grey when nobody
-  is online. Left-click opens the list, right-click the settings.
+  is online. Left-click opens the list, right-click the settings (in Monra Addons, Esc menu - the only place with them).
 
 ## Opening it
 
@@ -57,7 +57,8 @@ settings are kept (they live in the `WTF` folder, not in the addon folder).
 
 ## Settings and look
 
-Everything is in the window's **Settings** tab (`/pfl options`): notifications and what triggers them, the window,
+All settings are in Monra Addons (Esc menu). The window's **Settings** tab, `/pfl options` and a right-click on the
+minimap button open them: notifications and what triggers them, the window,
 the minimap icon, the language, and what your friends get about you. Right-click a person for their own options.
 The window matches EllesmereUI, ElvUI, TukUI or the Blizzard look, and both the window and the pop-ups can be moved
 in Edit Mode, EllesmereUI Unlock Mode, ElvUI / TukUI `/moveui`, SpartanUI, or by dragging.

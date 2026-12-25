@@ -1,7 +1,7 @@
 -- Name suggestions in the add box and picking people from the Blizzard friend list.
 
 local function box(c)
-    c.ns.ShowWindow("list")
+    c.ns.ShowWindow()
     return c.env.PrivateFriendsListFrame.addBox
 end
 

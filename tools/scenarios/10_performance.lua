@@ -6,7 +6,7 @@ return {
         local me = w:login("me", "Monra")
         me:slash("/pfl add Kaelen")
         me:slash("/pfl add Tomek")
-        me.ns.ShowWindow("list")
+        me.ns.ShowWindow()
         w:advance(1)
         local calls, real = 0, me.ns.UpdateUI
         me.ns.UpdateUI = function(...) calls = calls + 1 return real(...) end

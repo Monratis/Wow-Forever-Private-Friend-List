@@ -20,4 +20,6 @@ globals = {
     "BINDING_HEADER_PRIVATEFRIENDSLIST",
     "BINDING_NAME_PRIVATEFRIENDSLIST_TOGGLE",
     "PrivateFriendsListFrame",
+    "PrivateFriendsListAPI",
+    "MonraErrors",
 }

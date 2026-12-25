@@ -125,30 +125,6 @@ return {
         t.eq(db(me).lang, "enUS")
     end },
 
-    { "the options page holds the same settings", function(w, t)
-        local registered
-        local me = w:login("me", "Monra", { setup = function(env)
-            env.Settings = {
-                RegisterCanvasLayoutCategory = function(frame, name) registered = { frame = frame, name = name } return {} end,
-                RegisterAddOnCategory = function() end,
-            }
-        end })
-        t.ok(registered, "page registered")
-        t.has(registered.name, "Private Friends List")
-        db(me).toasts = false
-        registered.frame:GetScript("OnShow")(registered.frame)
-        local box
-        for _, f in ipairs(me.frames) do
-            local inPage, x = false, f
-            while x do
-                if x == registered.frame then inPage = true end
-                x = x._parent
-            end
-            if inPage and f._kind == "CheckButton" and f.text and f.text._text == "Na ekranie" then box = f end
-        end
-        t.eq(box:GetChecked(), false, "shows the saved value")
-    end },
-
     { "EllesmereUI's skin gets a frame of its own, so it cannot fade the window's textures", function(w, t)
         local skinned = {}
         local me = w:login("me", "Monra", { setup = function(env)
@@ -179,7 +155,8 @@ return {
                 end,
             }
         end })
-        me.ns.ShowWindow("settings")
+        me.ns.ShowWindow()
+        me.ns.W.Header(me.env.PrivateFriendsListFrame, "x")
         t.ok(looksChanged, "listens for look changes")
         accent = { 1, 0, 0 }
         looksChanged()

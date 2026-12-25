@@ -1,39 +1,17 @@
--- Private Friends List: the page in Esc > Options > AddOns. It holds the same settings as the window's Settings tab
--- (both read and write the same saved values, and re-read them whenever they are shown).
+-- Private Friends List: its settings, all of them in Monra Addons (Esc menu, MonraLibraries). The window's "Settings"
+-- tab, /pfl options and a right-click on the minimap button open them there.
 local _, ns = ...
 
-local W = ns.W
-
-local function RegisterPanel()
-    if MonraHub and MonraHub.OpenAt then return end -- the hub is the only settings window then
-    if not (Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory) then
-        return
-    end
-    local frame = CreateFrame("Frame")
-    local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    title:SetPoint("TOPLEFT", 16, -16)
-    title:SetText("Private Friends List  |cff888888" .. ns.VERSION .. "|r")
-    local open = W.Button(frame, ns.L("tab_list"), 120, 22)
-    open:SetPoint("TOPRIGHT", -16, -12)
-    open:SetScript("OnClick", function()
-        if SettingsPanel and HideUIPanel then HideUIPanel(SettingsPanel) end
-        ns.ShowWindow("list")
-    end)
-    local page = ns.BuildSettings(frame)
-    page:SetPoint("TOPLEFT", 0, -44)
-    page:SetPoint("TOPRIGHT", 0, -44)
-    page:Show()
-    frame:SetScript("OnShow", function() page.RefreshAll() end)
-    local ok, category = pcall(Settings.RegisterCanvasLayoutCategory, frame, "Private Friends List")
-    if ok and category then
-        Settings.RegisterAddOnCategory(category)
-        ns.settingsCategory = category
+-- Opens our settings in the hub.
+function ns.OpenOptions()
+    if MonraHub and MonraHub.OpenAt then
+        MonraHub:OpenAt("PrivateFriendsList")
+    else
+        ns.Print(ns.L("need_libraries"))
     end
 end
 
-ns.RegisterPanel = RegisterPanel
-
--- The same settings as pages of the Monra Addons hub, drawn with the hub's own controls.
+-- The pages of the Monra Addons hub, drawn with the hub's own controls.
 local function FillHub(api)
     local L, S = ns.L, api.Settings
     local page, layout

@@ -115,7 +115,7 @@ local function OnFriendsShow(view)
     if ns.db.dockFriends and anchor and not win.moverOwned then
         Dock(win, anchor)
     end
-    ns.ShowWindow("list")
+    ns.ShowWindow()
 end
 
 local function OnFriendsHide(view)

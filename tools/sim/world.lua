@@ -443,6 +443,12 @@ function World:login(accountName, charName, opts)
         end,
     }
 
+    -- Monra Addons (MonraLibraries): remembers what was asked to open and how to fill our pages
+    env.MonraHub = {
+        OpenAt = function(_, folder) client.hubOpened = folder end,
+        Register = function(_, _, build) client.hubBuild = build end,
+    }
+
     if opts.setup then opts.setup(env, client) end -- a test can add globals (e.g. a fake ElvUI) before loading
 
     -- load the addon (.toc order, libraries skipped)

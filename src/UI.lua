@@ -1,5 +1,5 @@
 -- Private Friends List: the main window - tab "List" (everyone on the private list: status, class, level, race, zone,
--- group, note, last seen) and tab "Settings". Right-click a person for their own options.
+-- group, note, last seen) and a "Settings" tab that opens Monra Addons. Right-click a person for their own options.
 local _, ns = ...
 
 local L, Theme, W = ns.L, ns.Theme, ns.W
@@ -500,12 +500,7 @@ local function UpdateUI()
     if not (win and win:IsShown()) then return end
     local n, total = ns.CountOnline()
     win.count:SetText(n .. "/" .. total .. (ns.demoRows and ("  |cffff9933" .. L("demo_tag") .. "|r") or ""))
-    if win.tab == "settings" then
-        win:SetHeight(win.settings:GetHeight() + 50)
-    else
-        local listH = UpdateList()
-        win:SetHeight(listH + 122)
-    end
+    win:SetHeight(UpdateList() + 122)
     -- one piece with the game window in Monra UI's look: the same height
     if win.docked and win.dockHeight and ns.Theme.InMonraUI() and win:GetHeight() < win.dockHeight then
         win:SetHeight(win.dockHeight)
@@ -526,18 +521,6 @@ end
 local function StoreWindowPos(point, relPoint, x, y)
     if MonraScale and win then x, y = MonraScale.ToSaved(win, x, y) end
     ns.db.window = { point = point, relPoint = relPoint, x = x, y = y }
-end
-
-local function SelectTab(which)
-    win.tab = which
-    local list = which == "list"
-    win.listPage:SetShown(list)
-    win.settings:SetShown(not list)
-    win.tabList:SetSelected(list)
-    win.tabSettings:SetSelected(not list)
-    if not list and win.settings.RefreshAll then win.settings.RefreshAll() end
-    if menu then menu:Hide() end
-    UpdateUI()
 end
 
 local function AddFromBox()
@@ -645,11 +628,9 @@ end
 
 -- Mouse wheel over the window scrolls the list.
 local function WindowWheel(delta)
-    if win.tab == "list" then
-        if menu then menu:Hide() end
-        offset = offset - delta
-        UpdateUI()
-    end
+    if menu then menu:Hide() end
+    offset = offset - delta
+    UpdateUI()
 end
 
 -- The corner grip: drag to change the width (the height follows the list by itself).
@@ -722,9 +703,9 @@ local function CreateWindow()
     logo:SetSize(20, 20)
     logo:SetPoint("TOPLEFT", 10, -8)
     logo:SetTexture(ns.ICON)
-    win.tabList = W.Tab(win, L("tab_list"), function() SelectTab("list") end)
+    win.tabList = W.Tab(win, L("tab_list"), function() end)
     win.tabList:SetPoint("LEFT", logo, "RIGHT", 6, 0)
-    win.tabSettings = W.Tab(win, L("tab_settings"), function() SelectTab("settings") end)
+    win.tabSettings = W.Tab(win, L("tab_settings"), function() ns.OpenOptions() end) -- in Monra Addons
     win.tabSettings:SetPoint("LEFT", win.tabList, "RIGHT", 4, 0)
     win.count = W.Text(win, 12)
     win.count:SetPoint("LEFT", win.tabSettings, "RIGHT", 10, 0)
@@ -735,10 +716,6 @@ local function CreateWindow()
 
     CreateListPage()
     BuildGrip()
-    win.settings = ns.BuildSettings(win)
-    win.settings:SetPoint("TOPLEFT", 0, -38)
-    win.settings:SetPoint("TOPRIGHT", 0, -38)
-
     win:SetScript("OnShow", function(self)
         self.noteBox:SetText(ns.db.me.note or "")
         UpdateUI()
@@ -756,30 +733,25 @@ local function CreateWindow()
             UpdateUI()
         end
     end)
-    SelectTab("list")
+    win.tabList:SetSelected(true)
+    win.tabSettings:SetSelected(false)
     if type(_G.MonraGamepad) == "table" and type(_G.MonraGamepad.AttachNav) == "function" then
         local padBar = _G.MonraGamepad.CreatePromptBar and _G.MonraGamepad.CreatePromptBar(win, {
             { key = "A", label = "Select" },
             { key = "X", label = "Menu" },
-            { key = "LB/RB", label = "Tab" },
             { key = "LT/RT", label = "Scroll" },
             { key = "B", label = "Back" },
         }, { height = 24, below = true })
         win.gamepadNav = _G.MonraGamepad.AttachNav(win, {
             promptBar = padBar,
-            auto = true, -- rows, buttons and settings: D-pad, A, and X for a person's menu
+            auto = true, -- rows and buttons: D-pad, A, and X for a person's menu
             -- docked beside the game's friends window the pad is that window's until the player hands it over
             beside = function() return win.docked == true end,
             getRoot = function() return menu and menu:IsShown() and menu or win end,
-            onTab = function()
-                SelectTab(win.tab == "list" and "settings" or "list")
-            end,
             onPage = function(delta)
-                if win.tab == "list" then
-                    if menu then menu:Hide() end
-                    offset = offset + delta * 3
-                    UpdateUI()
-                end
+                if menu then menu:Hide() end
+                offset = offset + delta * 3
+                UpdateUI()
             end,
             onCancel = function()
                 if menu and menu:IsShown() then menu:Hide() else win:Hide() end
@@ -807,10 +779,10 @@ local function EnsureWindow()
     return win
 end
 
-local function ShowWindow(tab)
+local function ShowWindow()
     EnsureWindow()
     win:Show()
-    if tab then SelectTab(tab) else UpdateUI() end
+    UpdateUI()
 end
 
 local function ToggleWindow()
@@ -824,12 +796,14 @@ end
 -- Roster changes (every state message, every person of a RefreshAll) ask for a redraw; many of them in one frame
 -- end up as a single rebuild of the list and the minimap text on the next frame.
 local uiQueued = false
+local listeners = {} -- other addons showing the list (Monra UI's social window)
 local function UpdateUISoon()
     if uiQueued then return end
     uiQueued = true
     ns.After(0, function()
         uiQueued = false
         UpdateUI()
+        for _, listener in ipairs(listeners) do ns.Guard("List shown elsewhere", listener) end
     end)
 end
 
@@ -842,6 +816,13 @@ ns.PlaceWindow = PlaceWindow
 ns.StoreWindowPos = StoreWindowPos
 ns.SetWindowScale = SetWindowScale
 ns.WindowWheel = WindowWheel
+
+-- For other addons of ours: read the list, hear that it changed, open it.
+PrivateFriendsListAPI = {
+    Rows = function() return ns.Rows() end,
+    OnChange = function(listener) listeners[#listeners + 1] = listener end,
+    Show = ShowWindow,
+}
 
 -- ----- /pfl demo: a sample list, so the window can be seen (and placed) before anyone is added -----
 local function DemoRows()
@@ -876,7 +857,7 @@ local function ToggleDemo()
     EnsureWindow() -- first: building the window hides it, and hiding the window ends a running demo
     ns.demoRows = DemoRows()
     ns.Print(L("demo_on"))
-    ShowWindow("list")
+    ShowWindow()
     ns.Notify(L("n_online", "Kaelen", ns.ColorName("Kaelen", "ROGUE") .. " (" .. L("lv", 42) .. ") - Stranglethorn Vale"),
         "online")
     ns.After(1.5, function() if ns.demoRows then ns.Notify(L("n_afk", "Kasia"), "afk", true) end end)
