@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1.33
+
+- A window first opened in a fight no longer takes the whole keyboard; during a fight Esc goes to the game.
+
 ## 1.3.1.32
 
 - Friend invites are shown in a window of our own, which avoids blocked actions (needs the newest Monra - Libraries).

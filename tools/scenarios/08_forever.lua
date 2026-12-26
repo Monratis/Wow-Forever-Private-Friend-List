@@ -95,6 +95,31 @@ return {
         t.ok(env.BINDING_NAME_PRIVATEFRIENDSLIST_TOGGLE ~= nil, "written right after")
     end },
 
+    { "a window first opened in a fight leaves the keyboard to the game", function(w, t)
+        forever(w)
+        local fighting = true
+        local me = w:login("me", "Monra", { surname = "Greytusk", setup = function(env)
+            env.GetBuildInfo = function() return "1.16.0", "1", "", 16001 end
+            env.InCombatLockdown = function() return fighting end
+            local make = env.CreateFrame
+            env.CreateFrame = function(...)
+                local f = make(...)
+                f.EnableKeyboard = function(self, on) self.keyboard = on end
+                f.SetPropagateKeyboardInput = function(self, on) assert(not fighting, "blocked in a fight"); self.propagate = on end
+                return f
+            end
+        end })
+        me.ns.ShowWindow()
+        local win = me.env.PrivateFriendsListFrame
+        t.eq(win.keyboard, false, "no key is taken in a fight")
+        fighting = false
+        me:fire("PLAYER_REGEN_ENABLED")
+        t.eq(win.keyboard, true, "Esc works again after it")
+        t.eq(win.propagate, true, "every other key goes to the game")
+        me:fire("PLAYER_REGEN_DISABLED")
+        t.eq(win.keyboard, false, "given back before the next fight")
+    end },
+
     { "client facts are kept for diagnosis", function(w, t)
         forever(w)
         local me = w:login("me", "Monra", { surname = "Greytusk" })

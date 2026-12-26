@@ -589,27 +589,36 @@ end
 
 -- Esc closes the window. Elsewhere through UISpecialFrames; on WoW Forever with a handler of its own, because
 -- Forever's protected Group Finder starts from the same UISpecialFrames close stack, and an addon frame there taints
--- it (C_LFGList.Search stops working). Keyboard propagation cannot change in
--- combat: then the window just closes and the key goes on as well.
+-- it (C_LFGList.Search stops working). Which keys go on to the game cannot be changed
+-- during a fight, so the window takes the keyboard out of a fight only: otherwise one built in a fight would
+-- swallow every key.
 local function CloseOnEscape(frame)
     if not ns.IsForever() then
         if UISpecialFrames then table.insert(UISpecialFrames, frame:GetName()) end
         return
     end
     if not (frame.EnableKeyboard and frame.SetPropagateKeyboardInput) then return end
-    local function propagate(on)
-        if InCombatLockdown and InCombatLockdown() then return false end
-        frame:SetPropagateKeyboardInput(on)
-        return true
+    local function inCombat() return InCombatLockdown and InCombatLockdown() and true or false end
+    local function listen()
+        local on = not inCombat()
+        if on then frame:SetPropagateKeyboardInput(true) end
+        frame:EnableKeyboard(on)
     end
-    frame:EnableKeyboard(true)
-    propagate(true)
-    frame:HookScript("OnShow", function() propagate(true) end)
+    listen()
+    frame:HookScript("OnShow", listen)
     frame:SetScript("OnKeyDown", function(self, key)
+        if inCombat() then return end
+        self:SetPropagateKeyboardInput(key ~= "ESCAPE")
         if key ~= "ESCAPE" then return end
-        local swallowed = propagate(false)
         self:Hide()
-        if swallowed then ns.After(0, function() propagate(true) end) end
+        ns.After(0, listen)
+    end)
+    -- PLAYER_REGEN_DISABLED comes just before the lockdown; a frame of its own, so the window's events stay its own
+    local combat = CreateFrame("Frame")
+    combat:RegisterEvent("PLAYER_REGEN_DISABLED")
+    combat:RegisterEvent("PLAYER_REGEN_ENABLED")
+    combat:SetScript("OnEvent", function(_, event)
+        if event == "PLAYER_REGEN_DISABLED" then frame:EnableKeyboard(false) else listen() end
     end)
 end
 ns.CloseOnEscape = CloseOnEscape
