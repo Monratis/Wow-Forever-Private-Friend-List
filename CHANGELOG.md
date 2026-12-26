@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1.32
+
+- Friend invites are shown in a window of our own, which avoids blocked actions (needs the newest Monra - Libraries).
+
 ## 1.3.1.31
 
 - Saved error reports keep the whole stack.

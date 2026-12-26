@@ -7,6 +7,10 @@
 -- from anyone with the addon (a friend who appears offline is not in our Blizzard list), but nothing is shared until
 -- the player clicks Add.
 local _, ns = ...
+-- our own question boxes (Monra - Libraries), never the game's StaticPopup: it taints the game's dialogs
+local Popup = MonraPopup or { Dialogs = {}, Show = function()
+    if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("Monra: please update Monra - Libraries.") end
+end }
 
 local L, CharKey, FullName, Theme, W = ns.L, ns.CharKey, ns.FullName, ns.Theme, ns.W
 
@@ -275,10 +279,11 @@ end
 
 ShowNextInvite = function()
     local nextOne = popupQueue[1]
-    if not nextOne or not (StaticPopup_Show and StaticPopupDialogs) then return end
-    if not StaticPopupDialogs.PRIVATEFRIENDSLIST_INVITE then
-        StaticPopupDialogs.PRIVATEFRIENDSLIST_INVITE = {
+    if not nextOne then return end
+    if not Popup.Dialogs.PRIVATEFRIENDSLIST_INVITE then
+        Popup.Dialogs.PRIVATEFRIENDSLIST_INVITE = {
             text = "%s",
+            unprompted = true, -- an invite arrives by itself: it takes neither keyboard nor controller
             button1 = L("accept"),
             button2 = L("ignore"),
             OnAccept = function(_, data) AcceptInvite(data) end,
@@ -295,7 +300,7 @@ ShowNextInvite = function()
             hideOnEscape = true,
         }
     end
-    local dialog = StaticPopup_Show("PRIVATEFRIENDSLIST_INVITE",
+    local dialog = Popup.Show("PRIVATEFRIENDSLIST_INVITE",
         L("invite_text", nextOne.nick, ns.DisplayName(nextOne.full)), nil, nextOne.full)
     if dialog then
         dialog.data = nextOne.full

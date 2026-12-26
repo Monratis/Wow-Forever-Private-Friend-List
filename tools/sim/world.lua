@@ -370,6 +370,9 @@ function World:login(accountName, charName, opts)
         return d
     end
 
+    -- Monra - Libraries' question boxes: the same stand-in
+    env.MonraPopup = { Dialogs = env.StaticPopupDialogs, Show = function(...) return env.StaticPopup_Show(...) end }
+
     env.DEFAULT_CHAT_FRAME = { AddMessage = function(_, text) client.chat[#client.chat + 1] = text end }
     env.ChatFrame_AddMessageEventFilter = function(ev, fn)
         client.filters[ev] = client.filters[ev] or {}
@@ -587,7 +590,7 @@ end
 function World.answerPopup(client, choice)
     local d = table.remove(client.popups, 1)
     assert(d, "no pop-up open")
-    local def = client.env.StaticPopupDialogs[d.which]
+    local def = client.env.MonraPopup.Dialogs[d.which]
     if choice == "accept" then def.OnAccept(d, d.data) else def.OnCancel(d, d.data) end
     def.OnHide(d)
     return d
