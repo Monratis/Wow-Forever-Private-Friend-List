@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1.31
+
+- Saved error reports keep the whole stack.
+
 ## 1.3.1.30
 
 - Fixed a Lua error on whispers whose sender the game hides ("attempt to compare a secret string value").

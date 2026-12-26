@@ -371,7 +371,7 @@ end
 local function Guard(where, fn, ...)
     local args, n = { ... }, select("#", ...)
     local ok, err = xpcall(function() return fn(unpack(args, 1, n)) end, function(e)
-        return tostring(e) .. (debugstack and ("\n" .. (debugstack(2, 4, 0) or "")) or "")
+        return tostring(e) .. (debugstack and ("\n" .. (debugstack(2, 1000, 0) or "")) or "")
     end)
     if not ok then RecordError(where, err) end
     return ok
