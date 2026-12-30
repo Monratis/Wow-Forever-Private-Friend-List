@@ -273,6 +273,7 @@ local function CreateMenu()
             local names = {}
             for i = 1, math.min(#ids, 3) do names[#names + 1] = ns.QuestLink(ids[i]) end
             local p = ns.db.people[menu.pkey]
+            if not (p and p.chars[ckey]) then menu:Hide() return end -- gone while the menu was open
             local who = ns.PlayerLink(p.chars[ckey].name or ckey, ns.PersonName(p))
             ns.Print(L("help_started", who, table.concat(names, ", ")))
             InvitePerson(menu.pkey)
@@ -283,7 +284,9 @@ local function CreateMenu()
     menu.remove = W.Button(menu, L("menu_remove"), 96)
     menu.remove:SetPoint("BOTTOMRIGHT", -10, 10)
     menu.remove:SetScript("OnClick", function(self)
-        if self.armed then
+        if not ns.db.people[menu.pkey] then
+            menu:Hide()
+        elseif self.armed then
             ns.Print(L("removed", ns.PersonName(ns.db.people[menu.pkey])))
             ns.RemovePerson(menu.pkey)
             menu:Hide()
@@ -746,24 +749,30 @@ local function CreateWindow()
     win.tabSettings:SetSelected(false)
     if type(_G.MonraGamepad) == "table" and type(_G.MonraGamepad.AttachNav) == "function" then
         local padBar = _G.MonraGamepad.CreatePromptBar and _G.MonraGamepad.CreatePromptBar(win, {
-            { key = "A", label = "Select" },
-            { key = "X", label = "Menu" },
-            { key = "LT/RT", label = "Scroll" },
-            { key = "B", label = "Back" },
+            { key = "A", label = L("pad_select") },
+            { key = "X", label = L("pad_menu") },
+            { key = "LT/RT", label = L("pad_scroll") },
+            { key = "B", label = L("pad_back") },
         }, { height = 24, below = true })
         win.gamepadNav = _G.MonraGamepad.AttachNav(win, {
             promptBar = padBar,
             auto = true, -- rows and buttons: D-pad, A, and X for a person's menu
             -- docked beside the game's friends window the pad is that window's until the player hands it over
             beside = function() return win.docked == true end,
-            getRoot = function() return menu and menu:IsShown() and menu or win end,
+            getRoot = function()
+                local pick = _G.PrivateFriendsListPicker
+                return menu and menu:IsShown() and menu or pick and pick:IsShown() and pick or win
+            end,
             onPage = function(delta)
                 if menu then menu:Hide() end
                 offset = offset + delta * 3
                 UpdateUI()
             end,
             onCancel = function()
-                if menu and menu:IsShown() then menu:Hide() else win:Hide() end
+                local pick = _G.PrivateFriendsListPicker
+                if menu and menu:IsShown() then menu:Hide()
+                elseif pick and pick:IsShown() then pick:Hide()
+                else win:Hide() end
             end,
         })
     end
@@ -842,15 +851,15 @@ local function DemoRows()
     end
     return {
         row("d1", "Kaelen", "online", { key = "d1", name = "Kaelen", class = "ROGUE", raceID = 1, level = 42, xp = 63,
-            zone = "Stranglethorn Vale", subzone = "Booty Bay", inst = "p", group = "P3", guild = "Nocne Wilki", ilvl = 37,
-            profs = "Alchemia 150, Zielarstwo 175", version = ns.VERSION }, "tylko na chwilę"),
+            zone = "Stranglethorn Vale", subzone = "Booty Bay", inst = "p", group = "P3", guild = "Night Wolves", ilvl = 37,
+            profs = "Alchemy 150, Herbalism 175", version = ns.VERSION }, "back in a moment"),
         row("d2", "Kasia", "afk", { key = "d2", name = "Mrozna", class = "MAGE", raceID = 7, level = 60,
             zone = "Ironforge", subzone = "The Commons", ilvl = 66, attunes = "MOBN" }),
         row("d3", "Tomek", "dnd", { key = "d3", name = "Grubytom", class = "WARRIOR", raceID = 3, level = 57,
             zone = "Blackrock Mountain", inst = "r", group = "R32", ilvl = 52, attunes = "M" }),
         row("d4", "Ania", "offline", { key = "d4", name = "Leafy", class = "DRUID", raceID = 4, level = 31 }, nil,
             now - 7200, "Ashenvale"),
-        row("d5", "Michał", "offline", { key = "d5", name = "Holymike", class = "PRIEST", raceID = 1, level = 60,
+        row("d5", "Michael", "offline", { key = "d5", name = "Holymike", class = "PRIEST", raceID = 1, level = 60,
             ilvl = 61, attunes = "MO" }, nil,
             now - 3 * 86400, "Stormwind City"),
     }

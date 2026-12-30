@@ -17,6 +17,7 @@ local windowPreviewed = false
 local MOVABLES = {
     {
         key = "PFL_Window", raw = "window", owner = "PrivateFriendsListWindow", moverName = "PrivateFriendsListWindow",
+        frame = "PrivateFriendsListFrame", -- the window itself; the two above name its saved mover
         label = "Private Friends List", order = 950,
         ensure = function() return ns.EnsureWindow() end,
         preview = function()
@@ -108,7 +109,7 @@ end
 
 -- EllesmereUI passes and expects offsets in UIParent units; our stores take the frame's own.
 local function FrameScales(m)
-    local f = _G[m.moverName] -- (only a frame that is there: asking must not build one)
+    local f = _G[m.frame or m.moverName] -- (only a frame that is there: asking must not build one)
     local scale = f and f.GetScale and f:GetScale() or 1
     local factor = f and MonraScale and MonraScale.FactorOf(f) or 1
     return scale, factor

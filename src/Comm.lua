@@ -208,7 +208,9 @@ end
 -- Our quests as one message. Not shared: an empty list, so friends also forget what they were sent before.
 local function MyQuests()
     local ids = ns.db.shareQuests and table.concat(ns.MyQuestIDs(), ",") or ""
-    return table.concat({ "W", ns.PROTOCOL, Field(ns.db.me.id), ids }, "~")
+    local msg = table.concat({ "W", ns.PROTOCOL, Field(ns.db.me.id), ids }, "~")
+    while #msg > 255 and msg:find(",", 1, true) do msg = msg:match("^(.*),") end -- long ids: the last ones stay out
+    return msg
 end
 
 -- ----- sending -----

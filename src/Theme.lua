@@ -260,16 +260,18 @@ local function Panel(frame)
     return "blizzard"
 end
 
--- The close (X) button in the UI's style; the Blizzard one, or a plain "x" when the template is missing.
+-- Our own close cross, in every theme: never the game's default X.
 local function CloseButton(parent)
-    local ok, b = pcall(CreateFrame, "Button", nil, parent, "UIPanelCloseButton")
-    if not ok or not b then
-        b = CreateFrame("Button", nil, parent)
+    local b = CreateFrame("Button", nil, parent)
+    if not InMonraUI() then
         local x = b:CreateFontString(nil, "OVERLAY")
-        SetFont(x, 14, true)
+        SetFont(x, 16, true)
         x:SetPoint("CENTER")
-        x:SetText("x")
+        x:SetText("\195\151")
         x:SetTextColor(0.8, 0.8, 0.8)
+        local hl = b:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints()
+        hl:SetColorTexture(1, 1, 1, 0.12)
     end
     if InMonraUI() then
         -- the flat X of Monra UI's windows
@@ -289,18 +291,6 @@ local function CloseButton(parent)
     end
     b:SetSize(20, 20)
     b.padSkip = true -- with a controller B closes; the D-pad does not stop on the X
-    local kind = Kind()
-    if kind == "eui" and type(euiSkin.CloseButton) == "function" then
-        pcall(euiSkin.CloseButton, b)
-    elseif kind == "elvui" then
-        local E = ElvEngine()
-        local skins = E.GetModule and select(2, pcall(E.GetModule, E, "Skins"))
-        if type(skins) == "table" and type(skins.HandleCloseButton) == "function" then
-            pcall(skins.HandleCloseButton, skins, b)
-        end
-    elseif kind == "tukui" and b.SkinCloseButton then
-        pcall(b.SkinCloseButton, b)
-    end
     return b
 end
 

@@ -58,7 +58,7 @@ local function FillHub(api)
         function(v) return L("seconds", v) end, "opt_time_tip", ns.DEFAULTS.toastTime), toasts, "toasts")
     Check("sound", "opt_sound", "opt_sound_tip")
     Check("chatNotes", "opt_chat", "opt_chat_tip")
-    Button("btn_test", function() ns.TestToast() end, "btn_test_tip", "Show")
+    Button("btn_test", function() ns.TestToast() end, "btn_test_tip", L("btn_show"))
     local hooked
     Button("btn_move", function()
         -- closing the hub locks the box again, as the addon's own window does
@@ -71,7 +71,7 @@ local function FillHub(api)
         local on = not ns.ToastsUnlocked()
         ns.SetToastsUnlocked(on)
         if on then ns.TestToast() end
-    end, "btn_move_tip", "Unlock / lock")
+    end, "btn_move_tip", L("btn_unlock"))
     Header("set_when")
     Check("loginNotes", "opt_login", "opt_login_tip")
     Check("afkNotes", "opt_afk", "opt_afk_tip")

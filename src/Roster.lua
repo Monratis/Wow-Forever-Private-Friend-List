@@ -191,7 +191,8 @@ local function Merge(keepKey, dropKey)
     end
     keep.label = keep.label or drop.label
     keep.muted = keep.muted or drop.muted
-    keep.note = keep.note or drop.note
+    if not keep.note or keep.note == "" then keep.note = drop.note end
+    if drop.id and idIndex[drop.id] == dropKey then idIndex[drop.id] = nil end -- never an id that leads to nobody
     if (drop.lastSeen or 0) > (keep.lastSeen or 0) then
         keep.lastSeen, keep.lastChar, keep.lastZone = drop.lastSeen, drop.lastChar, drop.lastZone
     end

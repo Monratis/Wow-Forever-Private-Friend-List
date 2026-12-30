@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.1.34
+
+- No more Lua error after two entries of one person are merged; the note of the merged entry is kept.
+- The window's place is saved right in EllesmereUI Unlock Mode at other scales.
+- Controller: B closes the "Friends..." list first, and the D-pad stays in it.
+- Our own close cross on every window, in every theme.
+- A very long quest log no longer makes a message over 255 bytes.
+- Button and controller texts are translated.
+
 ## 1.3.1.33
 
 - A window first opened in a fight no longer takes the whole keyboard; during a fight Esc goes to the game.
