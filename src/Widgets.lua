@@ -188,6 +188,7 @@ local function EditBox(parent, width, maxLetters)
         e = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
         SuiteSkin(e, "HandleEditBox", "SkinEditBox")
     end
+    e.monraField = true -- the pad keyboard may fill it
     e:SetSize(width, 20)
     e:SetAutoFocus(false)
     if maxLetters then e:SetMaxLetters(maxLetters) end

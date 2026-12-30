@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1.35
+
+- Controller: the on-screen keyboard fills the text fields (with Monra Libraries).
+
 ## 1.3.1.34
 
 - No more Lua error after two entries of one person are merged; the note of the merged entry is kept.
