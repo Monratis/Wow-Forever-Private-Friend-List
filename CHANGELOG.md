@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1.36
+
+- Privacy: `Q`, `Y` and `I` messages no longer include the account ID, and `R` only answers listed characters.
+- Updated documentation links to Monra - Libraries on CurseForge.
+
 ## 1.3.1.35
 
 - Controller: the on-screen keyboard fills the text fields (with Monra Libraries).

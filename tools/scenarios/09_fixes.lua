@@ -230,4 +230,59 @@ return {
         w:advance(10)
         t.has(tip(), "Quest 200", "back when sharing again")
     end },
+
+    { "Q, Y and I carry no account id; the empty field still parses for picker and invitations", function(w, t)
+        w:befriend("me", "luk")
+        local me = w:login("me", "Monra")
+        local luk = w:login("luk", "Kaelen")
+        local myId = me.env.PrivateFriendsListDB.me.id
+        local lukId = luk.env.PrivateFriendsListDB.me.id
+        me.ns.TogglePicker(me.env.UIParent)
+        w:advance(5)
+        t.ok(me.ns.HasAddon("kaelen-testrealm"), "Kaelen answered Q with an empty id field")
+        me:slash("/pfl add Kaelen")
+        w:advance(5)
+        t.eq(#luk.popups, 1, "invitation I with an empty id field arrived")
+        local headers = 0
+        for _, d in ipairs(w.delivered) do
+            local kind = d.text:match("^(%u)~")
+            if kind == "Q" or kind == "Y" or kind == "I" then
+                headers = headers + 1
+                t.eq(d.text:match("^%u~%d+~([^~]*)~") or "?", "", kind .. " carries an empty id: " .. d.text)
+                t.lacks(d.text, myId, "my account id leaked in " .. d.text)
+                t.lacks(d.text, lukId, "luk's account id leaked in " .. d.text)
+            end
+        end
+        t.ok(headers >= 3, "saw Q, Y and I, got " .. headers)
+        w.answerPopup(luk, "accept")
+        w:advance(10)
+        t.eq(me:status("Kaelen"), "online")
+        t.eq(luk:status("Monra"), "online")
+    end },
+
+    { "R is answered only to a listed character, never by a leaked account id", function(w, t)
+        local me, luk = friends(w)
+        local kaelenId = luk.env.PrivateFriendsListDB.me.id
+        local stranger = w:login("str", "Stranger")
+        w:advance(1)
+        stranger.env.C_ChatInfo.SendAddonMessage("PFL", "R~1~" .. kaelenId, "WHISPER", "Monra")
+        w:advance(10)
+        for _, d in ipairs(w.delivered) do
+            if d.from == "Monra" and d.to == "Stranger" then
+                t.fail("Monra answered R from an unlisted character: " .. d.text)
+            end
+        end
+        local mark = #w.delivered
+        luk.env.C_ChatInfo.SendAddonMessage("PFL", "R~1~~", "WHISPER", "Monra")
+        w:advance(5)
+        local gotD, gotW = false, false
+        for i = mark + 1, #w.delivered do
+            local d = w.delivered[i]
+            if d.from == "Monra" and d.to == "Kaelen" then
+                local kind = d.text:match("^(%u)~")
+                if kind == "D" then gotD = true elseif kind == "W" then gotW = true end
+            end
+        end
+        t.ok(gotD and gotW, "the listed character still gets D and W on R")
+    end },
 }

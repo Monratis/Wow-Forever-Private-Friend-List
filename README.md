@@ -7,7 +7,7 @@ Everyone on the list needs the addon.
 
 ## Install
 
-**Needs [Monra - Libraries](https://www.curseforge.com/wow/addons/monra-libraries)** installed and enabled.
+**Needs [Monra - Libraries](https://www.curseforge.com/wow/addons/monralib)** installed and enabled.
 
 1. Download `PrivateFriendsList-v<version>-forever.zip` from
    [Releases](https://github.com/Monratis/Wow-Forever-Private-Friend-List/releases/latest)

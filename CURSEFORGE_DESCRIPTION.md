@@ -1,6 +1,6 @@
 **Private Friends List** is a friend list of your own for WoW Forever, made for a group of friends who play together. It shows who is in game, on which character, where and what they are doing.
 
-Everyone on the list needs the addon.
+Everyone on the list needs the addon. It also requires the free [Monra - Libraries](https://www.curseforge.com/wow/addons/monralib) addon (the CurseForge app installs it for you).
 
 ## What you see
 

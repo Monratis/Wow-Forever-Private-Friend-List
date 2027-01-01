@@ -6,10 +6,11 @@
 --        what changes often. flags: A = AFK, D = DND, X = dead. want = "1": please answer with your own S
 --   D~1~id~class~raceID~guild~ilvl~professions~note~attunes
 --        what changes rarely (sent on request and when it changes). attunes: one letter per raid (see Attune.lua)
---   R~1~id            please send me your D
+--   R~1~id            please send me your D (id is empty; only a listed character is answered)
 --   B~1~id            I am logging out (or reloading)
---   Q~1~id~nick~version / Y~1~id~nick~version   "do you have the addon?" / "yes"
---   I~1~id~nick~version   "please add me to your list" (invitation)
+--   Q~1~~nick~version / Y~1~~nick~version   "do you have the addon?" / "yes"
+--   I~1~~nick~version   "please add me to your list" (invitation)
+-- Q, Y and I can reach players outside the list, so their id field is always empty: the account id stays private.
 -- New fields are only ever added at the end, so older versions keep reading what they know.
 -- Offline is noticed three ways: the send result TargetOffline (Midnight engine), the server's "No player named ..."
 -- system line (hidden from chat), or no answer at all.
@@ -332,7 +333,9 @@ local function Send(target, kind, text, want, urgent)
 end
 
 local function SendHeader(target, kind)
-    Send(target, kind, table.concat({ kind, ns.PROTOCOL, Field(ns.db.me.id), Field(ns.db.me.nick, 24),
+    -- Never put our account id in a header: Q, Y and I go to players who are not on our list. The empty field stays
+    -- so older versions keep parsing the message (and R answers only a listed character, never by id).
+    Send(target, kind, table.concat({ kind, ns.PROTOCOL, "", Field(ns.db.me.nick, 24),
         Field(ns.VERSION, 16) }, "~"), false)
 end
 
@@ -484,7 +487,7 @@ local function OnAddonMessage(prefix, text, channel, sender)
         end
         ns.OnQuests(full, { id = id, ids = ids })
     elseif kind == "R" then
-        if ns.IsListedChar(senderKey) or ns.IsListedId(id) then
+        if ns.IsListedChar(senderKey) then
             Send(full, "D")
             Send(full, "W")
         end
